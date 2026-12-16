@@ -147,10 +147,10 @@
       transition: width 0.15s linear;
     }
 
-    /* Center Callout Pill */
+    /* Center Callout Pill (positioned cleanly below top HUD row) */
     #callout-wrap {
       position: absolute;
-      top: clamp(14px, 2.2vw, 24px);
+      top: clamp(78px, 11vh, 98px);
       left: 50%;
       transform: translateX(-50%);
       pointer-events: none;
@@ -158,12 +158,12 @@
     }
 
     #callout-pill {
-      padding: 6px 20px;
-      border-radius: 12px;
-      background: rgba(12, 12, 28, 0.85);
+      padding: 4px 16px;
+      border-radius: 11px;
+      background: rgba(12, 12, 28, 0.82);
       border: 2px solid var(--cyan);
       color: var(--cyan);
-      font-size: clamp(15px, 2.1vw, 24px);
+      font-size: clamp(13px, 1.7vw, 19px);
       font-weight: 900;
       font-style: italic;
       letter-spacing: 1.2px;
@@ -578,7 +578,7 @@
             </svg>
           </button>
           <div class="speed-pill">
-            <div class="speed-val" id="speed-text">94 KM/H</div>
+            <div class="speed-val" id="speed-text">63 KM/H</div>
             <div class="speed-bar-bg">
               <div class="speed-bar-fill" id="speed-fill"></div>
             </div>
@@ -587,7 +587,7 @@
 
         <div class="hud-right">
           <div class="score-pill">
-            <span class="mult-badge" id="mult-text">x30</span>
+            <span class="mult-badge" id="mult-text">x1</span>
             <span class="score-num" id="score-text">000000</span>
           </div>
           <div class="coin-pill" id="coin-pill">
@@ -1109,8 +1109,8 @@
       neonOrange: new THREE.MeshBasicMaterial({ color: 0xff6a14 }),
 
       coin: new THREE.MeshStandardMaterial({
-        color: 0xffcf1a, emissive: 0xffa600, emissiveIntensity: 0.65,
-        metalness: 0.85, roughness: 0.2
+        color: 0xffcf1a, emissive: 0xffa600, emissiveIntensity: 0.46,
+        metalness: 0.85, roughness: 0.22
       }),
       spark: new THREE.MeshBasicMaterial({ color: 0xffe45c }),
 
@@ -1294,7 +1294,7 @@
     const worldGroup = new THREE.Group();
     scene.add(worldGroup);
 
-    const coinGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.13, 16);
+    const coinGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.08, 16);
     coinGeo.rotateX(Math.PI / 2);
     const sparkGeo = new THREE.OctahedronGeometry(0.11, 0);
 
@@ -1403,7 +1403,7 @@
       obstacles.push({ type: 'high', mesh: root, lane, x: LANE_X[lane], z, yBase, passed: false });
     }
 
-    function spawnCoinLine(lane, zStart, count, spacing = 3.2, yBase = 1.05, arcHeight = 0) {
+    function spawnCoinLine(lane, zStart, count, spacing = 3.2, yBase = 0.78, arcHeight = 0) {
       const x = LANE_X[lane];
       for (let i = 0; i < count; i++) {
         const u = count > 1 ? i / (count - 1) : 0.5;
@@ -1443,36 +1443,34 @@
       let chunkLen = 48;
 
       if (patternCount === 0) {
-        // Opening Sprint: Center coins + Jump barrier + Flanking trains (just like demo!)
-        spawnCoinLine(1, z + 12, 5, 3.0, 1.05, 0);
-        spawnLowBarrier(1, z - 12, 0);
-        spawnCoinLine(1, z - 6, 5, 3.0, 1.05, 2.2);
-        spawnTrain(0, z + 6, 26, { bodyIdx: 2, neonMat: MAT.neonPurple });
-        spawnTrain(2, z + 2, 30, { bodyIdx: 1, neonMat: MAT.neonPink });
+        // Forgiving Warm-up Runway: All 3 lanes open early, gentle coin trail + single low barrier ahead
+        spawnCoinLine(1, z + 10, 5, 3.2, 0.78, 0);
+        spawnLowBarrier(1, z - 20, 0);
+        spawnCoinLine(1, z - 14, 5, 3.0, 0.82, 2.0);
         chunkLen = 46;
       } else if (patternCount === 1) {
-        // Oncoming Center Train + Left Roll Tunnel
-        spawnTrain(1, z - 28, 22, { oncoming: true, bodyIdx: 1, neonMat: MAT.neonPink, speed: 20 });
-        spawnCoinLine(0, z - 6, 5, 3.0, 1.05, 0);
-        spawnHighBarrier(0, z - 26, 0);
-        spawnCoinLine(0, z - 20, 5, 3.0, 0.72, 0);
-        chunkLen = 52;
+        // Gentle Introduction: One parked train on left, roll barrier on center, right lane completely open
+        spawnTrain(0, z - 12, 22, { bodyIdx: 2, neonMat: MAT.neonPurple });
+        spawnHighBarrier(1, z - 18, 0);
+        spawnCoinLine(1, z - 12, 5, 3.0, 0.62, 0);
+        spawnCoinLine(2, z - 8, 5, 3.2, 0.78, 0);
+        chunkLen = 50;
       } else if (patternCount === 2) {
         // Ramp Climb -> Rooftop Run -> Roof-to-Roof Leap!
         spawnTrain(2, z - 12, 30, { hasRamp: true, bodyIdx: 0, neonMat: MAT.neonCyan });
-        spawnCoinLine(2, z - 15, 7, 3.6, TRAIN_H + 1.05, 0);
+        spawnCoinLine(2, z - 15, 7, 3.6, TRAIN_H + 0.78, 0);
         spawnTrain(1, z - 44, 34, { bodyIdx: 1, neonMat: MAT.neonPink });
-        spawnCoinLine(1, z - 48, 7, 3.8, TRAIN_H + 1.05, 0);
+        spawnCoinLine(1, z - 48, 7, 3.8, TRAIN_H + 0.78, 0);
         spawnTrain(0, z - 68, 28, { bodyIdx: 2, neonMat: MAT.neonGreen });
-        spawnCoinLine(0, z - 72, 6, 3.5, TRAIN_H + 1.05, 0);
+        spawnCoinLine(0, z - 72, 6, 3.5, TRAIN_H + 0.78, 0);
         chunkLen = 104;
       } else if (patternCount === 3) {
-        // Double Oncoming Slalom (Center lane clear with jump barrier!)
-        spawnTrain(0, z - 26, 24, { oncoming: true, bodyIdx: 0, neonMat: MAT.neonCyan, speed: 22 });
-        spawnTrain(2, z - 32, 24, { oncoming: true, bodyIdx: 2, neonMat: MAT.neonYellow, speed: 22 });
-        spawnCoinLine(1, z - 4, 5, 3.0, 1.05, 0);
+        // First Oncoming Express Slalom (Center lane clear with jump barrier!)
+        spawnTrain(0, z - 28, 24, { oncoming: true, bodyIdx: 0, neonMat: MAT.neonCyan, speed: 18 });
+        spawnTrain(2, z - 34, 24, { oncoming: true, bodyIdx: 2, neonMat: MAT.neonYellow, speed: 18 });
+        spawnCoinLine(1, z - 4, 5, 3.0, 0.78, 0);
         spawnLowBarrier(1, z - 28, 0);
-        spawnCoinLine(1, z - 22, 5, 3.0, 1.05, 2.2);
+        spawnCoinLine(1, z - 22, 5, 3.0, 0.82, 2.0);
         chunkLen = 56;
       } else {
         // Procedural Endless Mix (Guaranteed solvable, dynamic, fast!)
@@ -1485,16 +1483,16 @@
           const l1 = Math.floor(Math.random() * 3);
           const l2 = (l1 === 1) ? (Math.random() < 0.5 ? 0 : 2) : 1;
           spawnTrain(l1, z - 12, 26, { hasRamp: true, bodyIdx: 0 });
-          spawnCoinLine(l1, z - 15, 6, 3.6, TRAIN_H + 1.05, 0);
+          spawnCoinLine(l1, z - 15, 6, 3.6, TRAIN_H + 0.78, 0);
           spawnTrain(l2, z - 40, 30, { bodyIdx: 1 });
-          spawnCoinLine(l2, z - 44, 6, 3.8, TRAIN_H + 1.05, 0);
+          spawnCoinLine(l2, z - 44, 6, 3.8, TRAIN_H + 0.78, 0);
           if (Math.random() < 0.55) spawnLowBarrier(l2, z - 56, TRAIN_H);
           chunkLen = 78;
         } else if (pick === 1) {
           // Double oncoming slalom
           spawnTrain(otherLanes[0], z - 26, 22, { oncoming: true, speed: 21 + Math.random() * 6 });
           spawnTrain(otherLanes[1], z - 32, 22, { oncoming: true, speed: 21 + Math.random() * 6 });
-          spawnCoinLine(openLane, z - 6, 6, 3.2, 1.05, 0);
+          spawnCoinLine(openLane, z - 6, 6, 3.2, 0.78, 0);
           if (Math.random() < 0.5) {
             spawnLowBarrier(openLane, z - 30, 0);
           } else {
@@ -1506,15 +1504,15 @@
           spawnLowBarrier(0, z - 10, 0);
           spawnHighBarrier(1, z - 10, 0);
           spawnLowBarrier(2, z - 10, 0);
-          spawnCoinLine(openLane, z - 4, 5, 3.0, 1.05, openLane === 1 ? 0 : 2.1);
+          spawnCoinLine(openLane, z - 4, 5, 3.0, 0.80, openLane === 1 ? 0 : 2.0);
           spawnTrain(otherLanes[0], z - 26, 22, { hasRamp: true });
-          spawnCoinLine(otherLanes[0], z - 30, 5, 3.5, TRAIN_H + 1.05, 0);
+          spawnCoinLine(otherLanes[0], z - 30, 5, 3.5, TRAIN_H + 0.78, 0);
           chunkLen = 56;
         } else if (pick === 3) {
           // Staggered oncoming express trains + ground coins
           spawnTrain(otherLanes[0], z - 22, 24, { oncoming: true, speed: 24 });
           spawnTrain(otherLanes[1], z - 4, 24, { bodyIdx: 2 });
-          spawnCoinLine(openLane, z - 4, 6, 3.2, 1.05, 0);
+          spawnCoinLine(openLane, z - 4, 6, 3.2, 0.78, 0);
           spawnHighBarrier(openLane, z - 28, 0);
           chunkLen = 50;
         } else {
@@ -1522,7 +1520,7 @@
           spawnTrain(0, z - 4, 24, { hasRamp: Math.random() < 0.5 });
           spawnTrain(2, z - 16, 24, { hasRamp: Math.random() < 0.5 });
           spawnLowBarrier(1, z - 12, 0);
-          spawnCoinLine(1, z - 6, 5, 3.0, 1.05, 2.2);
+          spawnCoinLine(1, z - 6, 5, 3.0, 0.82, 2.0);
           spawnHighBarrier(1, z - 32, 0);
           chunkLen = 52;
         }
@@ -1545,7 +1543,9 @@
       x: 0,
       y: 0,
       vy: 0,
-      speed: 26.0,   // m/s (accelerates smoothly to 42 m/s)
+      speed: 17.5,   // m/s (63 KM/H warm-up -> accelerates smoothly up to 46 m/s / 166 KM/H!)
+      elapsed: 0,
+      mult: 1,
       isGrounded: true,
       onRoof: false,
       rollTimer: 0,
@@ -1571,6 +1571,7 @@
 
     // DOM refs
     const elScore = document.getElementById('score-text');
+    const elMult = document.getElementById('mult-text');
     const elCoin = document.getElementById('coin-text');
     const elCoinPill = document.getElementById('coin-pill');
     const elSpeed = document.getElementById('speed-text');
@@ -1618,7 +1619,9 @@
       state.x = 0;
       state.y = 0;
       state.vy = 0;
-      state.speed = 26.0;
+      state.speed = 17.5;
+      state.elapsed = 0;
+      state.mult = 1;
       state.isGrounded = true;
       state.onRoof = false;
       state.rollTimer = 0;
@@ -1739,10 +1742,11 @@
 
     function updateHUD() {
       elScore.textContent = String(Math.floor(state.score)).padStart(6, '0');
+      elMult.textContent = `x${state.mult}`;
       elCoin.textContent = String(state.coins).padStart(3, '0');
       const kmh = Math.round(state.speed * 3.6);
       elSpeed.textContent = `${kmh} KM/H`;
-      elSpeedFill.style.width = `${Math.min(100, Math.max(15, ((state.speed - 24) / 18) * 100))}%`;
+      elSpeedFill.style.width = `${Math.min(100, Math.max(8, ((state.speed - 17.0) / 29.0) * 100))}%`;
 
       if (state.boardTimer > 0) {
         elBoardBtn.classList.add('active');
@@ -1771,7 +1775,7 @@
       fxCtx.clearRect(0, 0, w, h);
       if (state.mode !== 'playing') return;
 
-      const intensity = Math.min(1, Math.max(0.25, (state.speed - 24) / 18 + (state.onRoof ? 0.25 : 0)));
+      const intensity = Math.min(1, Math.max(0.12, (state.speed - 17) / 26 + (state.onRoof ? 0.22 : 0)));
       const cx = w * 0.5;
       const cy = h * 0.44;
       const count = Math.floor(14 + intensity * 12);
@@ -1798,10 +1802,26 @@
     let rafId = null;
 
     function stepSimulation(dt) {
-      // Smoothly accelerate speed over time
-      state.speed = Math.min(42.0, state.speed + dt * 0.28);
+      // Progressive warm-up -> high-speed adrenaline curve (63 -> 166 KM/H)
+      state.elapsed += dt;
+      const accelRate = state.speed < 28.0 ? 0.62 : (state.speed < 37.0 ? 0.44 : 0.24);
+      state.speed = Math.min(46.0, state.speed + dt * accelRate);
+
+      // Progressive multiplier tiers: x1 -> x2 -> x5 -> x10 -> x20 -> x30
+      const tiers = [
+        [0, 1], [6, 2], [14, 5], [24, 10], [38, 20], [55, 30]
+      ];
+      let newMult = 1;
+      for (const [sec, m] of tiers) {
+        if (state.elapsed >= sec) newMult = m;
+      }
+      if (newMult > state.mult) {
+        state.mult = newMult;
+        showCallout(`SPEED UP! x${state.mult}`, '#ffd514');
+      }
+
       state.z -= state.speed * dt;
-      state.score += state.speed * dt * 32;
+      state.score += state.speed * dt * (4.5 * state.mult);
 
       if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - dt);
       if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
