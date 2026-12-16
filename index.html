@@ -1,0 +1,2236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NEON SUBWAY RUNNER — 霓虹赛博地铁跑酷</title>
+  <script src="./three.min.js"></script>
+  <style>
+    :root {
+      --cyan: #00f0ff;
+      --pink: #ff2da6;
+      --gold: #ffc814;
+      --green: #16ff88;
+      --orange: #ff7a18;
+      --bg-dark: rgba(10, 14, 30, 0.82);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070514;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #f0f8ff;
+      touch-action: none;
+    }
+
+    #game-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    #webgl-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #fx-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    /* HUD Layer */
+    #hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      padding: clamp(10px, 2vw, 22px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      width: clamp(38px, 4.5vw, 48px);
+      height: clamp(38px, 4.5vw, 48px);
+      border-radius: 12px;
+      background: var(--bg-dark);
+      border: 2px solid var(--cyan);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.25);
+      color: #eaf9ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(0, 240, 255, 0.18);
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.45);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .speed-pill {
+      height: clamp(38px, 4.5vw, 48px);
+      min-width: clamp(110px, 14vw, 152px);
+      padding: 5px 12px;
+      border-radius: 11px;
+      background: var(--bg-dark);
+      border: 2px solid var(--pink);
+      box-shadow: 0 0 12px rgba(255, 45, 166, 0.25);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .speed-val {
+      font-size: clamp(12px, 1.5vw, 16px);
+      font-weight: 800;
+      font-style: italic;
+      letter-spacing: 0.5px;
+      color: #fff0fb;
+      line-height: 1;
+    }
+
+    .speed-bar-bg {
+      width: 100%;
+      height: 5px;
+      border-radius: 3px;
+      background: rgba(55, 62, 95, 0.75);
+      overflow: hidden;
+    }
+
+    .speed-bar-fill {
+      height: 100%;
+      width: 28%;
+      border-radius: 3px;
+      background: linear-gradient(90deg, var(--cyan), #7df9ff);
+      box-shadow: 0 0 8px var(--cyan);
+      transition: width 0.15s linear;
+    }
+
+    /* Center Callout Pill */
+    #callout-wrap {
+      position: absolute;
+      top: clamp(14px, 2.2vw, 24px);
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    #callout-pill {
+      padding: 6px 20px;
+      border-radius: 12px;
+      background: rgba(12, 12, 28, 0.85);
+      border: 2px solid var(--cyan);
+      color: var(--cyan);
+      font-size: clamp(15px, 2.1vw, 24px);
+      font-weight: 900;
+      font-style: italic;
+      letter-spacing: 1.2px;
+      text-shadow: 0 0 12px currentColor;
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.35);
+      opacity: 0;
+      transform: translateY(-10px) scale(0.9);
+      transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      white-space: nowrap;
+    }
+
+    #callout-pill.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Right Score & Coins */
+    .hud-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 7px;
+    }
+
+    .score-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 14px 5px 6px;
+      border-radius: 12px;
+      background: var(--bg-dark);
+      border: 2px solid var(--cyan);
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.28);
+    }
+
+    .mult-badge {
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #ffd43b, #ffae00);
+      border: 1.5px solid #fff5a8;
+      color: #140d24;
+      font-weight: 900;
+      font-style: italic;
+      font-size: clamp(13px, 1.6vw, 18px);
+      line-height: 1.1;
+    }
+
+    .score-num {
+      font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+      font-size: clamp(19px, 2.6vw, 29px);
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: #f4fcff;
+      text-shadow: 0 0 10px rgba(0, 240, 255, 0.4);
+      line-height: 1;
+    }
+
+    .coin-pill {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 5px 14px 5px 9px;
+      border-radius: 11px;
+      background: var(--bg-dark);
+      border: 2px solid var(--gold);
+      box-shadow: 0 0 12px rgba(255, 200, 20, 0.25);
+      transition: transform 0.08s ease, box-shadow 0.12s ease;
+    }
+
+    .coin-pill.pop {
+      transform: scale(1.1);
+      box-shadow: 0 0 22px rgba(255, 220, 45, 0.7);
+    }
+
+    .coin-icon {
+      width: clamp(20px, 2.2vw, 25px);
+      height: clamp(20px, 2.2vw, 25px);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fff7b2, #ffc814 55%, #d48900 100%);
+      border: 2px solid #fff5b0;
+      box-shadow: 0 0 8px rgba(255, 200, 20, 0.8);
+      flex-shrink: 0;
+    }
+
+    .coin-num {
+      font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+      font-size: clamp(16px, 2vw, 22px);
+      font-weight: 800;
+      color: #ffe264;
+      line-height: 1;
+    }
+
+    /* Bottom Bar */
+    .hud-bottom {
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-start;
+      width: 100%;
+      min-height: 92px;
+    }
+
+    .board-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      padding: 8px 13px;
+      border-radius: 12px;
+      background: var(--bg-dark);
+      border: 2px solid rgba(0, 240, 255, 0.72);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.22);
+      min-width: clamp(132px, 16vw, 164px);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .board-btn.ready {
+      border-color: var(--pink);
+      box-shadow: 0 0 18px rgba(255, 45, 166, 0.55);
+    }
+
+    .board-btn.active {
+      border-color: var(--green);
+      box-shadow: 0 0 22px rgba(22, 255, 136, 0.65);
+    }
+
+    .board-btn:active {
+      transform: scale(0.95);
+    }
+
+    .board-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      color: var(--cyan);
+    }
+
+    .board-key {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #d8f6ff;
+    }
+
+    .board-bar-bg {
+      width: 100%;
+      height: 7px;
+      border-radius: 4px;
+      background: rgba(40, 46, 75, 0.85);
+      overflow: hidden;
+    }
+
+    .board-bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 4px;
+      background: linear-gradient(90deg, var(--pink), #ff70c8);
+      transition: width 0.12s linear;
+    }
+
+    .board-btn.active .board-bar-fill {
+      background: linear-gradient(90deg, var(--green), var(--cyan));
+    }
+
+    /* Mobile / On-screen Controls */
+    .touch-pad {
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      transform: translateX(-50%);
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: repeat(3, 46px);
+      grid-template-rows: repeat(2, 44px);
+      gap: 7px;
+      opacity: 0.82;
+    }
+
+    @media (max-width: 560px) {
+      .board-btn {
+        min-width: 96px;
+        padding: 6px 8px;
+      }
+      .board-key {
+        display: none;
+      }
+      .touch-pad {
+        grid-template-columns: repeat(3, 40px);
+        grid-template-rows: repeat(2, 38px);
+        gap: 5px;
+      }
+    }
+
+    .pad-btn {
+      border-radius: 10px;
+      background: rgba(12, 16, 36, 0.78);
+      border: 1.5px solid rgba(0, 240, 255, 0.55);
+      color: #dff8ff;
+      font-size: 18px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .pad-btn:active {
+      background: rgba(0, 240, 255, 0.35);
+      transform: scale(0.93);
+    }
+
+    .pad-up { grid-column: 2; grid-row: 1; }
+    .pad-left { grid-column: 1; grid-row: 2; }
+    .pad-down { grid-column: 2; grid-row: 2; }
+    .pad-right { grid-column: 3; grid-row: 2; }
+
+    @media (min-width: 900px) and (pointer: fine) {
+      .touch-pad { opacity: 0.45; }
+      .touch-pad:hover { opacity: 0.92; }
+    }
+
+    /* Overlays (Start / Pause / Game Over) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at 50% 42%, rgba(16, 10, 38, 0.58), rgba(6, 4, 18, 0.86));
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      transition: opacity 0.22s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 440px;
+      padding: clamp(20px, 3.5vw, 30px);
+      border-radius: 20px;
+      background: rgba(12, 14, 32, 0.9);
+      border: 2px solid var(--cyan);
+      box-shadow: 0 0 36px rgba(0, 240, 255, 0.28), inset 0 0 24px rgba(255, 45, 166, 0.08);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .title-neon {
+      font-size: clamp(24px, 4.5vw, 36px);
+      font-weight: 900;
+      font-style: italic;
+      letter-spacing: 1.5px;
+      line-height: 1.1;
+      background: linear-gradient(90deg, #00f0ff, #ffffff 48%, #ff2da6);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 0 12px rgba(0, 240, 255, 0.45));
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: #b7c8ea;
+      line-height: 1.5;
+    }
+
+    .controls-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      text-align: left;
+      font-size: 12.5px;
+      color: #d6e4ff;
+    }
+
+    .ctrl-item {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(0, 240, 255, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .kbd {
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(0, 240, 255, 0.16);
+      border: 1px solid rgba(0, 240, 255, 0.5);
+      color: var(--cyan);
+      font-weight: 700;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .stats-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .stat-box {
+      padding: 10px 6px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: #93a7cf;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    .stat-value {
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: clamp(16px, 2.5vw, 21px);
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .stat-value.gold { color: var(--gold); }
+    .stat-value.cyan { color: var(--cyan); }
+    .stat-value.pink { color: var(--pink); }
+
+    .primary-btn {
+      width: 100%;
+      padding: 13px 22px;
+      border: none;
+      border-radius: 13px;
+      background: linear-gradient(90deg, #00d8ff, #ff2da6);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: 1.2px;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(255, 45, 166, 0.45);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .secondary-btn {
+      width: 100%;
+      padding: 10px 18px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1.5px solid rgba(0, 240, 255, 0.45);
+      color: #d8f6ff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .secondary-btn:hover {
+      background: rgba(0, 240, 255, 0.14);
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="webgl-canvas"></canvas>
+    <canvas id="fx-canvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud">
+      <div class="hud-top">
+        <div class="hud-left">
+          <button id="btn-pause" class="icon-btn" title="暂停 / 继续 (P)" aria-label="暂停">
+            <svg id="icon-pause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="4" width="4" height="16" rx="1.5"></rect>
+              <rect x="14" y="4" width="4" height="16" rx="1.5"></rect>
+            </svg>
+          </button>
+          <button id="btn-mute" class="icon-btn" title="开关音效与BGM (M)" aria-label="音量">
+            <svg id="icon-sound-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg id="icon-sound-off" style="display:none" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ff5c93" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="#ff5c93"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+          <div class="speed-pill">
+            <div class="speed-val" id="speed-text">94 KM/H</div>
+            <div class="speed-bar-bg">
+              <div class="speed-bar-fill" id="speed-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <div class="score-pill">
+            <span class="mult-badge" id="mult-text">x30</span>
+            <span class="score-num" id="score-text">000000</span>
+          </div>
+          <div class="coin-pill" id="coin-pill">
+            <span class="coin-icon"></span>
+            <span class="coin-num" id="coin-text">000</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="callout-wrap">
+        <div id="callout-pill">AIR JUMP!</div>
+      </div>
+
+      <div class="hud-bottom">
+        <button id="btn-board" class="board-btn ready" title="激活霓虹滑板护盾 (Space)">
+          <div class="board-header">
+            <span id="board-label">NEON BOARD</span>
+            <span class="board-key">SPACE</span>
+          </div>
+          <div class="board-bar-bg">
+            <div class="board-bar-fill" id="board-fill"></div>
+          </div>
+        </button>
+
+        <div class="touch-pad" aria-label="方向控制">
+          <button class="pad-btn pad-up" id="pad-up" aria-label="跳跃">↑</button>
+          <button class="pad-btn pad-left" id="pad-left" aria-label="左变道">←</button>
+          <button class="pad-btn pad-down" id="pad-down" aria-label="翻滚">↓</button>
+          <button class="pad-btn pad-right" id="pad-right" aria-label="右变道">→</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Start Overlay -->
+    <div id="overlay-start" class="overlay">
+      <div class="card">
+        <div class="title-neon">NEON SUBWAY<br/>RUNNER</div>
+        <div class="subtitle">霓虹赛博夜景三轨跑酷 · 实时 128 BPM 电子节拍与同步音效</div>
+        <div class="controls-grid">
+          <div class="ctrl-item"><span>左右变道</span><span class="kbd">← → / A D</span></div>
+          <div class="ctrl-item"><span>跳跃跨栏</span><span class="kbd">↑ / W</span></div>
+          <div class="ctrl-item"><span>翻滚 / 速降</span><span class="kbd">↓ / S</span></div>
+          <div class="ctrl-item"><span>滑板护盾</span><span class="kbd">SPACE / 双击</span></div>
+        </div>
+        <div class="subtitle" style="font-size:12px;color:#8fa6d4">支持键盘操作、屏幕滑动手势及底部居中触控按键 · 最高分：<span id="start-best" style="color:#00f0ff;font-weight:800">000000</span></div>
+        <button id="btn-start" class="primary-btn">开始狂飙 ▶</button>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="overlay-pause" class="overlay hidden">
+      <div class="card">
+        <div class="title-neon" style="font-size:28px">GAME PAUSED</div>
+        <div class="subtitle">已暂停，准备随时重返霓虹轨道</div>
+        <button id="btn-resume" class="primary-btn">继续奔跑 ▶</button>
+        <button id="btn-pause-restart" class="secondary-btn">重新开始</button>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="overlay-gameover" class="overlay hidden">
+      <div class="card">
+        <div class="title-neon" style="font-size:30px">RUN COMPLETE</div>
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-label">本局得分</div>
+            <div class="stat-value cyan" id="over-score">000000</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">收集金币</div>
+            <div class="stat-value gold" id="over-coins">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">历史最高</div>
+            <div class="stat-value pink" id="over-best">000000</div>
+          </div>
+        </div>
+        <div class="subtitle" id="over-reason" style="font-size:13px">撞上前方障碍物</div>
+        <button id="btn-restart" class="primary-btn">再来一局 ↻</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. REAL-TIME CYBERPUNK SYNTHWAVE BGM & GAMEPLAY SFX (Web Audio API)
+    //    Matches the 128 BPM D-minor Synthwave beat & SFX from the demo!
+    // =========================================================================
+    class CyberAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.bgmGain = null;
+        this.sfxGain = null;
+        this.noiseBuffer = null;
+        this.muted = false;
+        this.running = false;
+        this.stepIdx = 0;
+        this.nextStepTime = 0;
+        this.schedulerId = null;
+        this.coinCombo = 0;
+        this.lastCoinTime = 0;
+        this.bpm = 128;
+        this.stepDur = (60 / this.bpm) / 4; // 16th note
+        this.barRoots = [38, 38, 34, 36];   // D2, D2, Bb1, C2
+        this.arpChords = [
+          [62, 65, 69, 74, 72, 69, 65, 69], // Dm7
+          [62, 65, 69, 76, 74, 69, 65, 69], // Dm9
+          [58, 62, 65, 70, 69, 65, 62, 65], // BbMaj7
+          [60, 64, 67, 72, 74, 72, 67, 64]  // C6/9
+        ];
+        this.pentatonic = [0, 2, 4, 7, 9, 12, 14, 16];
+      }
+
+      init() {
+        if (this.ctx) {
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          return;
+        }
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
+
+        const comp = this.ctx.createDynamicsCompressor();
+        comp.threshold.value = -10;
+        comp.knee.value = 12;
+        comp.ratio.value = 6;
+        comp.attack.value = 0.004;
+        comp.release.value = 0.14;
+
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = this.muted ? 0 : 0.78;
+        this.bgmGain = this.ctx.createGain();
+        this.bgmGain.gain.value = 0.65;
+        this.sfxGain = this.ctx.createGain();
+        this.sfxGain.gain.value = 0.9;
+
+        this.bgmGain.connect(comp);
+        this.sfxGain.connect(comp);
+        comp.connect(this.masterGain);
+        this.masterGain.connect(this.ctx.destination);
+
+        // Pre-generate 1.5s white noise buffer for snare, hats, whooshes, train rumble
+        const len = Math.floor(this.ctx.sampleRate * 1.5);
+        this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const ch = this.noiseBuffer.getChannelData(0);
+        for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+      }
+
+      m2f(m) {
+        return 440 * Math.pow(2, (m - 69) / 12);
+      }
+
+      setMuted(m) {
+        this.muted = m;
+        if (this.masterGain && this.ctx) {
+          this.masterGain.gain.setTargetAtTime(m ? 0 : 0.78, this.ctx.currentTime, 0.02);
+        }
+      }
+
+      startBGM() {
+        this.init();
+        if (!this.ctx || this.running) return;
+        this.running = true;
+        this.nextStepTime = this.ctx.currentTime + 0.05;
+        this.schedulerId = setInterval(() => this._schedule(), 25);
+      }
+
+      stopBGM() {
+        this.running = false;
+        if (this.schedulerId) {
+          clearInterval(this.schedulerId);
+          this.schedulerId = null;
+        }
+      }
+
+      _schedule() {
+        if (!this.ctx || !this.running) return;
+        const lookAhead = 0.11;
+        while (this.nextStepTime < this.ctx.currentTime + lookAhead) {
+          this._playStep(this.stepIdx, this.nextStepTime);
+          this.nextStepTime += this.stepDur;
+          this.stepIdx++;
+        }
+      }
+
+      _playStep(step, t) {
+        const s16 = step % 16;
+        const bar = Math.floor(step / 16) % this.barRoots.length;
+
+        // 1. Four-on-the-floor Kick
+        if (s16 === 0 || s16 === 4 || s16 === 8 || s16 === 12) {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(155, t);
+          osc.frequency.exponentialRampToValueAtTime(44, t + 0.09);
+          gain.gain.setValueAtTime(0.62, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+          osc.connect(gain);
+          gain.connect(this.bgmGain);
+          osc.start(t);
+          osc.stop(t + 0.23);
+        }
+
+        // 2. Gated Cyber Snare on beats 2 & 4
+        if (s16 === 4 || s16 === 12) {
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(2200, t);
+          bp.Q.value = 0.9;
+          const ng = this.ctx.createGain();
+          ng.gain.setValueAtTime(0.32, t);
+          ng.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+          src.connect(bp);
+          bp.connect(ng);
+          ng.connect(this.bgmGain);
+          src.start(t);
+          src.stop(t + 0.18);
+
+          const body = this.ctx.createOscillator();
+          const bg = this.ctx.createGain();
+          body.type = 'triangle';
+          body.frequency.setValueAtTime(195, t);
+          body.frequency.exponentialRampToValueAtTime(115, t + 0.09);
+          bg.gain.setValueAtTime(0.24, t);
+          bg.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+          body.connect(bg);
+          bg.connect(this.bgmGain);
+          body.start(t);
+          body.stop(t + 0.12);
+        }
+
+        // 3. Driving 16th Hi-hats
+        if (s16 % 2 === 0 || s16 === 14 || s16 === 15) {
+          const isOpen = (s16 === 14);
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          const hp = this.ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.setValueAtTime(7500, t);
+          const hg = this.ctx.createGain();
+          const vol = isOpen ? 0.11 : (s16 % 4 === 2 ? 0.10 : 0.055);
+          hg.gain.setValueAtTime(vol, t);
+          hg.gain.exponentialRampToValueAtTime(0.001, t + (isOpen ? 0.13 : 0.045));
+          src.connect(hp);
+          hp.connect(hg);
+          hg.connect(this.bgmGain);
+          src.start(t);
+          src.stop(t + (isOpen ? 0.14 : 0.05));
+        }
+
+        // 4. Rolling Sidechained Synth Bass
+        let root = this.barRoots[bar];
+        let note = root + (s16 === 2 || s16 === 6 || s16 === 10 || s16 === 14 ? 12 : 0);
+        if (bar === 3 && s16 >= 12) note = 33 + (s16 === 14 ? 12 : 0);
+        const bassOsc = this.ctx.createOscillator();
+        const bassLp = this.ctx.createBiquadFilter();
+        const bassG = this.ctx.createGain();
+        bassOsc.type = 'sawtooth';
+        bassOsc.frequency.setValueAtTime(this.m2f(note), t);
+        bassLp.type = 'lowpass';
+        bassLp.frequency.setValueAtTime(s16 % 4 === 2 ? 1050 : 680, t);
+        bassLp.Q.value = 2.4;
+        const duck = (s16 % 4 === 0) ? 0.11 : 0.24;
+        bassG.gain.setValueAtTime(0.001, t);
+        bassG.gain.linearRampToValueAtTime(duck, t + 0.008);
+        bassG.gain.exponentialRampToValueAtTime(0.001, t + this.stepDur * 0.92);
+        bassOsc.connect(bassLp);
+        bassLp.connect(bassG);
+        bassG.connect(this.bgmGain);
+        bassOsc.start(t);
+        bassOsc.stop(t + this.stepDur * 0.96);
+
+        // 5. Neon Arpeggio Lead
+        const chord = this.arpChords[bar];
+        const arpNote = chord[step % chord.length];
+        const arpOsc = this.ctx.createOscillator();
+        const arpLp = this.ctx.createBiquadFilter();
+        const arpG = this.ctx.createGain();
+        arpOsc.type = 'square';
+        arpOsc.frequency.setValueAtTime(this.m2f(arpNote), t);
+        arpLp.type = 'lowpass';
+        arpLp.frequency.setValueAtTime(1900 + 900 * Math.sin(step * 0.15), t);
+        arpG.gain.setValueAtTime(0.001, t);
+        arpG.gain.linearRampToValueAtTime(0.095, t + 0.006);
+        arpG.gain.exponentialRampToValueAtTime(0.001, t + this.stepDur * 1.15);
+        arpOsc.connect(arpLp);
+        arpLp.connect(arpG);
+        arpG.connect(this.bgmGain);
+        arpOsc.start(t);
+        arpOsc.stop(t + this.stepDur * 1.2);
+      }
+
+      playCoin() {
+        if (!this.ctx || this.muted) return;
+        const t = this.ctx.currentTime;
+        if (t - this.lastCoinTime < 0.45) {
+          this.coinCombo = Math.min(this.coinCombo + 1, this.pentatonic.length - 1);
+        } else {
+          this.coinCombo = 0;
+        }
+        this.lastCoinTime = t;
+        const f = this.m2f(81 + this.pentatonic[this.coinCombo]);
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, t);
+        osc.frequency.setValueAtTime(f * 1.498, t + 0.032);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.24, t + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(t);
+        osc.stop(t + 0.17);
+      }
+
+      playSwitch(dir) {
+        if (!this.ctx || this.muted) return;
+        const t = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(dir > 0 ? 900 : 1600, t);
+        bp.frequency.exponentialRampToValueAtTime(dir > 0 ? 2200 : 750, t + 0.12);
+        bp.Q.value = 1.6;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.26, t + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+        src.connect(bp);
+        bp.connect(g);
+        g.connect(this.sfxGain);
+        src.start(t);
+        src.stop(t + 0.14);
+      }
+
+      playJump() {
+        if (!this.ctx || this.muted) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(190, t);
+        osc.frequency.exponentialRampToValueAtTime(640, t + 0.18);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.26, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.21);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(t);
+        osc.stop(t + 0.22);
+      }
+
+      playRoll() {
+        if (!this.ctx || this.muted) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(340, t);
+        osc.frequency.exponentialRampToValueAtTime(85, t + 0.22);
+        g.gain.setValueAtTime(0.24, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.23);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(t);
+        osc.stop(t + 0.24);
+      }
+
+      playTrainPass() {
+        if (!this.ctx || this.muted) return;
+        const t = this.ctx.currentTime;
+        // Doppler horn + rail whoosh
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(360, t);
+        osc.frequency.exponentialRampToValueAtTime(245, t + 0.55);
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(750, t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.11, t + 0.18);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.58);
+        osc.connect(lp);
+        lp.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(t);
+        osc.stop(t + 0.6);
+
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const lp2 = this.ctx.createBiquadFilter();
+        lp2.type = 'lowpass';
+        lp2.frequency.setValueAtTime(520, t);
+        const g2 = this.ctx.createGain();
+        g2.gain.setValueAtTime(0.001, t);
+        g2.gain.linearRampToValueAtTime(0.22, t + 0.22);
+        g2.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
+        src.connect(lp2);
+        lp2.connect(g2);
+        g2.connect(this.sfxGain);
+        src.start(t);
+        src.stop(t + 0.68);
+      }
+
+      playBoardActivate() {
+        if (!this.ctx || this.muted) return;
+        const t = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, t + i * 0.045);
+          g.gain.setValueAtTime(0.16, t + i * 0.045);
+          g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.045 + 0.22);
+          osc.connect(g);
+          g.connect(this.sfxGain);
+          osc.start(t + i * 0.045);
+          osc.stop(t + i * 0.045 + 0.24);
+        });
+      }
+
+      playCrash(isShieldBreak) {
+        if (!this.ctx || this.muted) return;
+        const t = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(isShieldBreak ? 2800 : 1200, t);
+        lp.frequency.exponentialRampToValueAtTime(140, t + 0.36);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.42, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+        src.connect(lp);
+        lp.connect(g);
+        g.connect(this.sfxGain);
+        src.start(t);
+        src.stop(t + 0.4);
+
+        const osc = this.ctx.createOscillator();
+        const og = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(isShieldBreak ? 420 : 150, t);
+        osc.frequency.exponentialRampToValueAtTime(42, t + 0.32);
+        og.gain.setValueAtTime(0.32, t);
+        og.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+        osc.connect(og);
+        og.connect(this.sfxGain);
+        osc.start(t);
+        osc.stop(t + 0.35);
+      }
+    }
+
+    // =========================================================================
+    // 2. GAME CONSTANTS & THREE.JS CYBERPUNK SCENE SETUP
+    // =========================================================================
+    const LANE_X = [-3.2, 0.0, 3.2];
+    const TRAIN_W = 2.55;
+    const TRAIN_H = 3.30;
+    const RAMP_LEN = 10.5;
+    const GRAVITY = -46.0;
+    const JUMP_VEL = 15.8;
+
+    const webglCanvas = document.getElementById('webgl-canvas');
+    const fxCanvas = document.getElementById('fx-canvas');
+    const fxCtx = fxCanvas.getContext('2d');
+
+    const renderer = new THREE.WebGLRenderer({ canvas: webglCanvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0620);
+    scene.fog = new THREE.FogExp2(0x10082a, 0.0072);
+
+    const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.2, 230);
+
+    // Lighting matching the Blender cyberpunk night mood
+    const hemiLight = new THREE.HemisphereLight(0x6b4eff, 0x101830, 0.72);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0x88ccff, 0.75);
+    dirLight.position.set(12, 26, 18);
+    scene.add(dirLight);
+
+    const runnerRimLight = new THREE.PointLight(0x00f0ff, 1.35, 16);
+    scene.add(runnerRimLight);
+
+    // Shared Materials (Matching Blender demo palette!)
+    const MAT = {
+      asphalt:  new THREE.MeshStandardMaterial({ color: 0x0c0e1c, roughness: 0.35, metalness: 0.25 }),
+      concrete: new THREE.MeshStandardMaterial({ color: 0x151828, roughness: 0.75, metalness: 0.08 }),
+      steel:    new THREE.MeshStandardMaterial({ color: 0x4b566e, roughness: 0.3,  metalness: 0.8 }),
+      sleeper:  new THREE.MeshStandardMaterial({ color: 0x14111d, roughness: 0.85, metalness: 0.05 }),
+      darkBody: new THREE.MeshStandardMaterial({ color: 0x0e1020, roughness: 0.45, metalness: 0.35 }),
+      trainRoof:new THREE.MeshStandardMaterial({ color: 0x262b3d, roughness: 0.42, metalness: 0.5 }),
+      trainBlue:new THREE.MeshStandardMaterial({ color: 0x132b5e, roughness: 0.3,  metalness: 0.55 }),
+      trainCrim:new THREE.MeshStandardMaterial({ color: 0x5c1030, roughness: 0.3,  metalness: 0.55 }),
+      trainTeal:new THREE.MeshStandardMaterial({ color: 0x0d4752, roughness: 0.3,  metalness: 0.55 }),
+      trainWin: new THREE.MeshBasicMaterial({ color: 0x99e8ff }),
+      headlight:new THREE.MeshBasicMaterial({ color: 0xfff8dc }),
+
+      neonCyan:   new THREE.MeshBasicMaterial({ color: 0x00f0ff }),
+      neonPink:   new THREE.MeshBasicMaterial({ color: 0xff2da6 }),
+      neonYellow: new THREE.MeshBasicMaterial({ color: 0xffd514 }),
+      neonGreen:  new THREE.MeshBasicMaterial({ color: 0x16ff88 }),
+      neonPurple: new THREE.MeshBasicMaterial({ color: 0xa838ff }),
+      neonOrange: new THREE.MeshBasicMaterial({ color: 0xff6a14 }),
+
+      coin: new THREE.MeshStandardMaterial({
+        color: 0xffcf1a, emissive: 0xffa600, emissiveIntensity: 0.65,
+        metalness: 0.85, roughness: 0.2
+      }),
+      spark: new THREE.MeshBasicMaterial({ color: 0xffe45c }),
+
+      hoodie: new THREE.MeshStandardMaterial({ color: 0x181c30, roughness: 0.55, metalness: 0.15 }),
+      pants:  new THREE.MeshStandardMaterial({ color: 0x0e101f, roughness: 0.65, metalness: 0.1 }),
+      skin:   new THREE.MeshStandardMaterial({ color: 0xc9967a, roughness: 0.55 }),
+      cap:    new THREE.MeshStandardMaterial({ color: 0xff267e, emissive: 0xff1a70, emissiveIntensity: 0.35, roughness: 0.4 }),
+      pack:   new THREE.MeshStandardMaterial({ color: 0x20263b, roughness: 0.35, metalness: 0.35 }),
+      shoe:   new THREE.MeshBasicMaterial({ color: 0x00f4ff })
+    };
+
+    const NEON_LIST = [MAT.neonCyan, MAT.neonPink, MAT.neonYellow, MAT.neonGreen, MAT.neonPurple, MAT.neonOrange];
+    const TRAIN_HULLS = [MAT.trainBlue, MAT.trainCrim, MAT.trainTeal];
+
+    // Horizon Glow Backdrop Plane (follows camera z)
+    const skyGeo = new THREE.PlaneGeometry(360, 120);
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 4;
+    skyCanvas.height = 128;
+    const sctx = skyCanvas.getContext('2d');
+    const sgrad = sctx.createLinearGradient(0, 0, 0, 128);
+    sgrad.addColorStop(0.0, '#050412');
+    sgrad.addColorStop(0.55, '#12082e');
+    sgrad.addColorStop(0.85, '#2b0d4c');
+    sgrad.addColorStop(1.0, '#140826');
+    sctx.fillStyle = sgrad;
+    sctx.fillRect(0, 0, 4, 128);
+    const skyTex = new THREE.CanvasTexture(skyCanvas);
+    const skyMesh = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ map: skyTex, fog: false, depthWrite: false }));
+    skyMesh.position.set(0, 32, -190);
+    scene.add(skyMesh);
+
+    // =========================================================================
+    // 3. RECYCLING CYBERPUNK CORRIDOR SEGMENTS (Zero seams, infinite!)
+    // =========================================================================
+    const SEG_LEN = 30;
+    const NUM_SEGS = 9;
+    const envSegments = [];
+
+    function makeBox(w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+      return m;
+    }
+
+    function createCorridorSegment(idx) {
+      const g = new THREE.Group();
+
+      // Track bed
+      g.add(makeBox(14.5, 0.4, SEG_LEN, MAT.asphalt, 0, -0.2, 0));
+
+      // Retaining walls + neon curbs
+      for (const side of [-1, 1]) {
+        g.add(makeBox(1.4, 4.6, SEG_LEN, MAT.concrete, side * 7.6, 2.1, 0));
+        g.add(makeBox(0.12, 0.14, SEG_LEN, side < 0 ? MAT.neonCyan : MAT.neonPink, side * 6.85, 0.45, 0));
+        g.add(makeBox(0.12, 0.16, SEG_LEN, side < 0 ? MAT.neonPink : MAT.neonCyan, side * 6.85, 4.15, 0));
+      }
+
+      // 3 Parallel rail tracks + neon guide strips
+      for (let li = 0; li < 3; li++) {
+        const lx = LANE_X[li];
+        g.add(makeBox(0.10, 0.12, SEG_LEN, MAT.steel, lx - 0.78, 0.06, 0));
+        g.add(makeBox(0.10, 0.12, SEG_LEN, MAT.steel, lx + 0.78, 0.06, 0));
+        g.add(makeBox(0.08, 0.03, SEG_LEN, li === 1 ? MAT.neonCyan : MAT.neonPurple, lx, 0.015, 0));
+      }
+      // Lane dividers
+      g.add(makeBox(0.06, 0.03, SEG_LEN, MAT.neonPink, -1.6, 0.015, 0));
+      g.add(makeBox(0.06, 0.03, SEG_LEN, MAT.neonPink,  1.6, 0.015, 0));
+
+      // Sleepers (every 2.5m)
+      const sleeperGeo = new THREE.BoxGeometry(2.1, 0.06, 0.24);
+      for (let sz = -SEG_LEN / 2 + 1.25; sz < SEG_LEN / 2; sz += 2.5) {
+        for (const lx of LANE_X) {
+          const sl = new THREE.Mesh(sleeperGeo, MAT.sleeper);
+          sl.position.set(lx, 0.02, sz);
+          g.add(sl);
+        }
+      }
+
+      // Overhead Cyber Gantry & Lane Beacons
+      g.add(makeBox(0.55, 9.2, 0.55, MAT.steel, -6.8, 4.6, 0));
+      g.add(makeBox(0.55, 9.2, 0.55, MAT.steel,  6.8, 4.6, 0));
+      g.add(makeBox(14.2, 0.65, 0.65, MAT.steel, 0, 8.9, 0));
+      g.add(makeBox(12.6, 0.22, 0.16, NEON_LIST[idx % NEON_LIST.length], 0, 8.55, 0.35));
+      for (let li = 0; li < 3; li++) {
+        const sigMat = ((idx + li) % 3 !== 0) ? MAT.neonGreen : MAT.neonOrange;
+        g.add(makeBox(0.55, 0.32, 0.18, sigMat, LANE_X[li], 8.15, 0.38));
+      }
+
+      // Neon Wall Graffiti Panels (2 per side)
+      for (const gz of [-7.5, 7.5]) {
+        for (const side of [-1, 1]) {
+          const wx = side * 6.86;
+          const m1 = NEON_LIST[(idx * 2 + (side < 0 ? 0 : 1) + (gz > 0 ? 2 : 0)) % NEON_LIST.length];
+          const m2 = NEON_LIST[(idx * 2 + 3) % NEON_LIST.length];
+          g.add(makeBox(0.08, 1.8, 6.2, MAT.darkBody, wx, 2.2, gz));
+          g.add(makeBox(0.10, 0.24, 5.0, m1, wx - side * 0.04, 2.7, gz, 0.14 * side, 0, 0));
+          g.add(makeBox(0.10, 0.20, 3.4, m2, wx - side * 0.04, 1.8, gz - 0.5, -0.15 * side, 0, 0));
+          g.add(makeBox(0.10, 1.0, 1.0, m1, wx - side * 0.05, 2.25, gz + 1.5, 0.4, 0, 0));
+        }
+      }
+
+      // Flanking Cyberpunk Skyscrapers
+      for (const side of [-1, 1]) {
+        const bx = side * (14.5 + ((idx + (side > 0 ? 1 : 0)) % 3) * 4.2);
+        const bw = 7.2 + (idx % 3) * 2.2;
+        const bd = 14.0 + (idx % 2) * 4.0;
+        const bh = 22.0 + ((idx * 7 + (side > 0 ? 5 : 0)) % 24);
+        g.add(makeBox(bw, bh, bd, MAT.darkBody, bx, bh * 0.5 - 1.0, 0));
+        const bMat = NEON_LIST[(idx + (side > 0 ? 2 : 0)) % NEON_LIST.length];
+        const faceX = bx - side * (bw * 0.5 + 0.09);
+        g.add(makeBox(0.16, bh * 0.84, 0.28, bMat, faceX, bh * 0.5, bd * 0.32));
+        g.add(makeBox(0.18, 2.8, bd * 0.58, bMat, faceX, 11.0 + (idx % 3) * 3.5, -0.5));
+      }
+
+      g.position.z = -idx * SEG_LEN;
+      scene.add(g);
+      return g;
+    }
+
+    for (let i = 0; i < NUM_SEGS; i++) {
+      envSegments.push(createCorridorSegment(i));
+    }
+
+    // =========================================================================
+    // 4. ARTICULATED 3D CYBERPUNK RUNNER + HOVERBOARD
+    // =========================================================================
+    const runner = new THREE.Group();
+    const runnerBody = new THREE.Group();
+    runner.add(runnerBody);
+
+    // Torso
+    runnerBody.add(makeBox(0.56, 0.72, 0.34, MAT.hoodie, 0, 1.18, 0));
+    // Neon Backpack
+    runnerBody.add(makeBox(0.42, 0.52, 0.24, MAT.pack, 0, 1.22, 0.24));
+    runnerBody.add(makeBox(0.45, 0.08, 0.05, MAT.neonCyan, 0, 1.44, 0.37));
+    runnerBody.add(makeBox(0.24, 0.14, 0.05, MAT.neonCyan, 0, 1.20, 0.37));
+    runnerBody.add(makeBox(0.06, 0.44, 0.05, MAT.neonCyan, -0.19, 1.22, 0.37));
+    runnerBody.add(makeBox(0.06, 0.44, 0.05, MAT.neonCyan,  0.19, 1.22, 0.37));
+
+    // Head + Pink Cap
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), MAT.skin);
+    head.position.set(0, 1.74, 0);
+    runnerBody.add(head);
+    const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), MAT.cap);
+    capDome.position.set(0, 1.78, 0.01);
+    runnerBody.add(capDome);
+    runnerBody.add(makeBox(0.28, 0.06, 0.18, MAT.neonYellow, 0, 1.76, 0.18)); // Backward neon cap visor
+
+    // Arms (pivoted at shoulder)
+    function makeLimb(w, h, d, mat, footMat, x, y) {
+      const pivot = new THREE.Group();
+      pivot.position.set(x, y, 0);
+      pivot.add(makeBox(w, h, d, mat, 0, -h * 0.5, 0));
+      if (footMat) {
+        pivot.add(makeBox(w * 1.15, 0.16, d * 1.65, footMat, 0, -h + 0.04, -0.05));
+      }
+      return pivot;
+    }
+
+    const armL = makeLimb(0.16, 0.58, 0.16, MAT.hoodie, MAT.neonCyan, -0.38, 1.46);
+    const armR = makeLimb(0.16, 0.58, 0.16, MAT.hoodie, MAT.neonCyan,  0.38, 1.46);
+    const legL = makeLimb(0.19, 0.78, 0.19, MAT.pants,  MAT.shoe,     -0.16, 0.82);
+    const legR = makeLimb(0.19, 0.78, 0.19, MAT.pants,  MAT.shoe,      0.16, 0.82);
+    runnerBody.add(armL, armR, legL, legR);
+
+    // Neon Hoverboard (shown when shield is active!)
+    const hoverboard = new THREE.Group();
+    hoverboard.add(makeBox(0.72, 0.08, 1.65, MAT.darkBody, 0, 0.18, 0));
+    hoverboard.add(makeBox(0.78, 0.05, 1.72, MAT.neonPink, 0, 0.18, 0));
+    hoverboard.add(makeBox(0.45, 0.06, 1.25, MAT.neonCyan, 0, 0.22, 0));
+    hoverboard.visible = false;
+    runner.add(hoverboard);
+
+    scene.add(runner);
+
+    // =========================================================================
+    // 5. DYNAMIC OBSTACLES, COINS & PICKUP SPARKS
+    // =========================================================================
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    const coinGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.13, 16);
+    coinGeo.rotateX(Math.PI / 2);
+    const sparkGeo = new THREE.OctahedronGeometry(0.11, 0);
+
+    let obstacles = []; // { type, mesh, lane, x, zFront, zBack, length, height, hasRamp, oncoming, speed, passed, bodyIdx }
+    let coins = [];     // { mesh, x, y, z, collected }
+    let sparks = [];    // { mesh, vx, vy, vz, life }
+
+    function buildTrainMesh(length, bodyIdx, hasRamp, oncoming, neonMat) {
+      const root = new THREE.Group();
+      const hullMat = TRAIN_HULLS[bodyIdx % TRAIN_HULLS.length];
+      const nMat = neonMat || NEON_LIST[bodyIdx % NEON_LIST.length];
+      const nMat2 = NEON_LIST[(bodyIdx + 2) % NEON_LIST.length];
+
+      // Center of train is at local z = 0; front (facing player, +Z) is at +length/2
+      root.add(makeBox(TRAIN_W * 0.86, 0.55, length - 0.4, MAT.darkBody, 0, 0.28, 0));
+      root.add(makeBox(TRAIN_W, TRAIN_H - 0.65, length, hullMat, 0, 0.55 + (TRAIN_H - 0.65) * 0.5, 0));
+      root.add(makeBox(TRAIN_W * 0.94, 0.16, length - 0.2, MAT.trainRoof, 0, TRAIN_H - 0.08, 0));
+
+      // Roof neon edge rails
+      for (const sx of [-1, 1]) {
+        root.add(makeBox(0.09, 0.08, length - 0.4, nMat, sx * TRAIN_W * 0.46, TRAIN_H + 0.02, 0));
+        const fx = sx * (TRAIN_W * 0.5 + 0.03);
+        root.add(makeBox(0.06, 0.22, length - 0.6, nMat, fx, 1.05, 0));
+        root.add(makeBox(0.06, 0.15, length * 0.72, nMat2, fx, 1.45, 0));
+
+        const numWin = Math.max(2, Math.floor(length / 4.5));
+        for (let wi = 0; wi < numWin; wi++) {
+          const wz = -length * 0.5 + (wi + 0.5) * (length / numWin);
+          root.add(makeBox(0.06, 0.86, 2.2, MAT.trainWin, fx, 2.25, wz));
+        }
+      }
+
+      // Front face (facing player at +length/2)
+      const fz = length * 0.5 + 0.04;
+      root.add(makeBox(TRAIN_W * 0.78, 1.05, 0.08, MAT.trainWin, 0, 2.25, fz));
+      root.add(makeBox(TRAIN_W * 0.55, 0.28, 0.08, nMat, 0, 2.95, fz));
+      const hlMat = oncoming ? MAT.headlight : MAT.neonYellow;
+      root.add(makeBox(0.42, 0.28, 0.10, hlMat, -0.82, 1.05, fz));
+      root.add(makeBox(0.42, 0.28, 0.10, hlMat,  0.82, 1.05, fz));
+
+      if (hasRamp) {
+        const hyp = Math.hypot(TRAIN_H, RAMP_LEN);
+        const ang = Math.atan2(TRAIN_H, RAMP_LEN);
+        const rz = length * 0.5 + RAMP_LEN * 0.5;
+        root.add(makeBox(TRAIN_W * 0.92, 0.18, hyp, MAT.steel, 0, TRAIN_H * 0.5, rz, ang, 0, 0));
+        for (const sx of [-1, 1]) {
+          root.add(makeBox(0.12, 0.22, hyp, MAT.neonYellow, sx * TRAIN_W * 0.45, TRAIN_H * 0.5 + 0.12, rz, ang, 0, 0));
+        }
+        for (let ci = 0; ci < 4; ci++) {
+          const frac = (ci + 0.5) / 4;
+          const cz = length * 0.5 + RAMP_LEN * (1 - frac);
+          const cy = TRAIN_H * frac + 0.12;
+          root.add(makeBox(TRAIN_W * 0.65, 0.06, 0.36, MAT.neonCyan, 0, cy, cz, ang, 0, 0));
+        }
+      }
+
+      return root;
+    }
+
+    function spawnTrain(lane, zFront, length, opts = {}) {
+      const hasRamp = !!opts.hasRamp;
+      const oncoming = !!opts.oncoming;
+      const bodyIdx = opts.bodyIdx !== undefined ? opts.bodyIdx : Math.floor(Math.random() * 3);
+      const neonMat = opts.neonMat || NEON_LIST[Math.floor(Math.random() * NEON_LIST.length)];
+      const mesh = buildTrainMesh(length, bodyIdx, hasRamp, oncoming, neonMat);
+      const x = LANE_X[lane];
+      const zCenter = zFront - length * 0.5;
+      mesh.position.set(x, 0, zCenter);
+      worldGroup.add(mesh);
+
+      obstacles.push({
+        type: 'train',
+        mesh,
+        lane,
+        x,
+        zCenter,
+        length,
+        hasRamp,
+        oncoming,
+        speed: oncoming ? (opts.speed || 22) : 0,
+        passed: false
+      });
+    }
+
+    function spawnLowBarrier(lane, z, yBase = 0) {
+      const root = new THREE.Group();
+      root.add(makeBox(0.18, 1.15, 0.24, MAT.steel, -1.05, 0.575, 0));
+      root.add(makeBox(0.18, 1.15, 0.24, MAT.steel,  1.05, 0.575, 0));
+      root.add(makeBox(2.45, 0.52, 0.18, MAT.darkBody, 0, 0.95, 0));
+      root.add(makeBox(2.48, 0.14, 0.20, MAT.neonPink, 0, 1.18, 0.02));
+      root.add(makeBox(2.48, 0.12, 0.20, MAT.neonYellow, 0, 0.85, 0.02));
+      root.position.set(LANE_X[lane], yBase, z);
+      worldGroup.add(root);
+      obstacles.push({ type: 'low', mesh: root, lane, x: LANE_X[lane], z, yBase, passed: false });
+    }
+
+    function spawnHighBarrier(lane, z, yBase = 0) {
+      const root = new THREE.Group();
+      root.add(makeBox(0.20, 2.75, 0.24, MAT.steel, -1.22, 1.375, 0));
+      root.add(makeBox(0.20, 2.75, 0.24, MAT.steel,  1.22, 1.375, 0));
+      root.add(makeBox(2.68, 0.95, 0.26, MAT.darkBody, 0, 1.85, 0));
+      root.add(makeBox(2.70, 0.16, 0.28, MAT.neonOrange, 0, 1.42, 0.03));
+      root.add(makeBox(2.70, 0.16, 0.28, MAT.neonCyan, 0, 2.25, 0.03));
+      root.position.set(LANE_X[lane], yBase, z);
+      worldGroup.add(root);
+      obstacles.push({ type: 'high', mesh: root, lane, x: LANE_X[lane], z, yBase, passed: false });
+    }
+
+    function spawnCoinLine(lane, zStart, count, spacing = 3.2, yBase = 1.05, arcHeight = 0) {
+      const x = LANE_X[lane];
+      for (let i = 0; i < count; i++) {
+        const u = count > 1 ? i / (count - 1) : 0.5;
+        const y = yBase + 4 * arcHeight * u * (1 - u);
+        const z = zStart - i * spacing;
+        const m = new THREE.Mesh(coinGeo, MAT.coin);
+        m.position.set(x, y, z);
+        worldGroup.add(m);
+        coins.push({ mesh: m, x, y, z, collected: false });
+      }
+    }
+
+    function spawnPickupSparks(x, y, z) {
+      for (let i = 0; i < 6; i++) {
+        const m = new THREE.Mesh(sparkGeo, MAT.spark);
+        m.position.set(x, y, z);
+        worldGroup.add(m);
+        const ang = (i / 6) * Math.PI * 2 + Math.random() * 0.5;
+        sparks.push({
+          mesh: m,
+          vx: Math.cos(ang) * (2.5 + Math.random() * 2.5),
+          vy: 2.2 + Math.random() * 3.0,
+          vz: (Math.random() - 0.5) * 3.0,
+          life: 0.34
+        });
+      }
+    }
+
+    // =========================================================================
+    // 6. CURATED SUBWAY SURFERS PATTERN SPAWNER (Opening mimics Demo!)
+    // =========================================================================
+    let nextSpawnZ = -34;
+    let patternCount = 0;
+
+    function spawnNextPattern() {
+      const z = nextSpawnZ;
+      let chunkLen = 48;
+
+      if (patternCount === 0) {
+        // Opening Sprint: Center coins + Jump barrier + Flanking trains (just like demo!)
+        spawnCoinLine(1, z + 12, 5, 3.0, 1.05, 0);
+        spawnLowBarrier(1, z - 12, 0);
+        spawnCoinLine(1, z - 6, 5, 3.0, 1.05, 2.2);
+        spawnTrain(0, z + 6, 26, { bodyIdx: 2, neonMat: MAT.neonPurple });
+        spawnTrain(2, z + 2, 30, { bodyIdx: 1, neonMat: MAT.neonPink });
+        chunkLen = 46;
+      } else if (patternCount === 1) {
+        // Oncoming Center Train + Left Roll Tunnel
+        spawnTrain(1, z - 28, 22, { oncoming: true, bodyIdx: 1, neonMat: MAT.neonPink, speed: 20 });
+        spawnCoinLine(0, z - 6, 5, 3.0, 1.05, 0);
+        spawnHighBarrier(0, z - 26, 0);
+        spawnCoinLine(0, z - 20, 5, 3.0, 0.72, 0);
+        chunkLen = 52;
+      } else if (patternCount === 2) {
+        // Ramp Climb -> Rooftop Run -> Roof-to-Roof Leap!
+        spawnTrain(2, z - 12, 30, { hasRamp: true, bodyIdx: 0, neonMat: MAT.neonCyan });
+        spawnCoinLine(2, z - 15, 7, 3.6, TRAIN_H + 1.05, 0);
+        spawnTrain(1, z - 44, 34, { bodyIdx: 1, neonMat: MAT.neonPink });
+        spawnCoinLine(1, z - 48, 7, 3.8, TRAIN_H + 1.05, 0);
+        spawnTrain(0, z - 68, 28, { bodyIdx: 2, neonMat: MAT.neonGreen });
+        spawnCoinLine(0, z - 72, 6, 3.5, TRAIN_H + 1.05, 0);
+        chunkLen = 104;
+      } else if (patternCount === 3) {
+        // Double Oncoming Slalom (Center lane clear with jump barrier!)
+        spawnTrain(0, z - 26, 24, { oncoming: true, bodyIdx: 0, neonMat: MAT.neonCyan, speed: 22 });
+        spawnTrain(2, z - 32, 24, { oncoming: true, bodyIdx: 2, neonMat: MAT.neonYellow, speed: 22 });
+        spawnCoinLine(1, z - 4, 5, 3.0, 1.05, 0);
+        spawnLowBarrier(1, z - 28, 0);
+        spawnCoinLine(1, z - 22, 5, 3.0, 1.05, 2.2);
+        chunkLen = 56;
+      } else {
+        // Procedural Endless Mix (Guaranteed solvable, dynamic, fast!)
+        const pick = Math.floor(Math.random() * 5);
+        const openLane = Math.floor(Math.random() * 3);
+        const otherLanes = [0, 1, 2].filter(l => l !== openLane);
+
+        if (pick === 0) {
+          // Ramp rooftop chain
+          const l1 = Math.floor(Math.random() * 3);
+          const l2 = (l1 === 1) ? (Math.random() < 0.5 ? 0 : 2) : 1;
+          spawnTrain(l1, z - 12, 26, { hasRamp: true, bodyIdx: 0 });
+          spawnCoinLine(l1, z - 15, 6, 3.6, TRAIN_H + 1.05, 0);
+          spawnTrain(l2, z - 40, 30, { bodyIdx: 1 });
+          spawnCoinLine(l2, z - 44, 6, 3.8, TRAIN_H + 1.05, 0);
+          if (Math.random() < 0.55) spawnLowBarrier(l2, z - 56, TRAIN_H);
+          chunkLen = 78;
+        } else if (pick === 1) {
+          // Double oncoming slalom
+          spawnTrain(otherLanes[0], z - 26, 22, { oncoming: true, speed: 21 + Math.random() * 6 });
+          spawnTrain(otherLanes[1], z - 32, 22, { oncoming: true, speed: 21 + Math.random() * 6 });
+          spawnCoinLine(openLane, z - 6, 6, 3.2, 1.05, 0);
+          if (Math.random() < 0.5) {
+            spawnLowBarrier(openLane, z - 30, 0);
+          } else {
+            spawnHighBarrier(openLane, z - 30, 0);
+          }
+          chunkLen = 54;
+        } else if (pick === 2) {
+          // Triple-lane barrier gauntlet (mix jump + roll)
+          spawnLowBarrier(0, z - 10, 0);
+          spawnHighBarrier(1, z - 10, 0);
+          spawnLowBarrier(2, z - 10, 0);
+          spawnCoinLine(openLane, z - 4, 5, 3.0, 1.05, openLane === 1 ? 0 : 2.1);
+          spawnTrain(otherLanes[0], z - 26, 22, { hasRamp: true });
+          spawnCoinLine(otherLanes[0], z - 30, 5, 3.5, TRAIN_H + 1.05, 0);
+          chunkLen = 56;
+        } else if (pick === 3) {
+          // Staggered oncoming express trains + ground coins
+          spawnTrain(otherLanes[0], z - 22, 24, { oncoming: true, speed: 24 });
+          spawnTrain(otherLanes[1], z - 4, 24, { bodyIdx: 2 });
+          spawnCoinLine(openLane, z - 4, 6, 3.2, 1.05, 0);
+          spawnHighBarrier(openLane, z - 28, 0);
+          chunkLen = 50;
+        } else {
+          // High-speed weave with parked trains & jump arcs
+          spawnTrain(0, z - 4, 24, { hasRamp: Math.random() < 0.5 });
+          spawnTrain(2, z - 16, 24, { hasRamp: Math.random() < 0.5 });
+          spawnLowBarrier(1, z - 12, 0);
+          spawnCoinLine(1, z - 6, 5, 3.0, 1.05, 2.2);
+          spawnHighBarrier(1, z - 32, 0);
+          chunkLen = 52;
+        }
+      }
+
+      nextSpawnZ -= chunkLen;
+      patternCount++;
+    }
+
+    // =========================================================================
+    // 7. GAME STATE, PHYSICS & COLLISION ENGINE
+    // =========================================================================
+    const audio = new CyberAudioEngine();
+
+    const state = {
+      mode: 'start', // 'start' | 'playing' | 'paused' | 'gameover'
+      z: 0,          // Player moves toward -Z
+      lane: 1,       // 0=Left, 1=Center, 2=Right
+      prevLane: 1,
+      x: 0,
+      y: 0,
+      vy: 0,
+      speed: 26.0,   // m/s (accelerates smoothly to 42 m/s)
+      isGrounded: true,
+      onRoof: false,
+      rollTimer: 0,
+      bankAngle: 0,
+      runPhase: 0,
+      score: 0,
+      coins: 0,
+      bestScore: 0,
+      boardCharge: 100, // Starts ready!
+      boardTimer: 0,    // >0 when hoverboard active
+      invulnTimer: 0,
+      shakeTimer: 0,
+      calloutTimer: 0,
+      queuedAction: null,
+      queuedTimer: 0
+    };
+
+    try {
+      state.bestScore = parseInt(localStorage.getItem('neon_subway_best') || '0', 10) || 0;
+    } catch (e) {
+      state.bestScore = 0;
+    }
+
+    // DOM refs
+    const elScore = document.getElementById('score-text');
+    const elCoin = document.getElementById('coin-text');
+    const elCoinPill = document.getElementById('coin-pill');
+    const elSpeed = document.getElementById('speed-text');
+    const elSpeedFill = document.getElementById('speed-fill');
+    const elCallout = document.getElementById('callout-pill');
+    const elBoardBtn = document.getElementById('btn-board');
+    const elBoardFill = document.getElementById('board-fill');
+    const elBoardLabel = document.getElementById('board-label');
+    const elStartBest = document.getElementById('start-best');
+    const elOverScore = document.getElementById('over-score');
+    const elOverCoins = document.getElementById('over-coins');
+    const elOverBest = document.getElementById('over-best');
+    const elOverReason = document.getElementById('over-reason');
+
+    const ovStart = document.getElementById('overlay-start');
+    const ovPause = document.getElementById('overlay-pause');
+    const ovOver = document.getElementById('overlay-gameover');
+
+    elStartBest.textContent = String(state.bestScore).padStart(6, '0');
+
+    let coinPopTimer = 0;
+    function showCallout(text, colorHex) {
+      elCallout.textContent = text;
+      elCallout.style.color = colorHex;
+      elCallout.style.borderColor = colorHex;
+      elCallout.style.boxShadow = `0 0 18px ${colorHex}66`;
+      elCallout.classList.add('show');
+      state.calloutTimer = 0.72;
+    }
+
+    function clearWorld() {
+      for (const o of obstacles) worldGroup.remove(o.mesh);
+      for (const c of coins) worldGroup.remove(c.mesh);
+      for (const s of sparks) worldGroup.remove(s.mesh);
+      obstacles = [];
+      coins = [];
+      sparks = [];
+    }
+
+    function resetGame() {
+      clearWorld();
+      state.z = 0;
+      state.lane = 1;
+      state.prevLane = 1;
+      state.x = 0;
+      state.y = 0;
+      state.vy = 0;
+      state.speed = 26.0;
+      state.isGrounded = true;
+      state.onRoof = false;
+      state.rollTimer = 0;
+      state.bankAngle = 0;
+      state.runPhase = 0;
+      state.score = 0;
+      state.coins = 0;
+      state.boardCharge = 100;
+      state.boardTimer = 0;
+      state.invulnTimer = 0;
+      state.shakeTimer = 0;
+      state.queuedAction = null;
+      state.queuedTimer = 0;
+      hoverboard.visible = false;
+
+      // Reset corridor segments
+      for (let i = 0; i < NUM_SEGS; i++) {
+        envSegments[i].position.z = -i * SEG_LEN;
+      }
+
+      nextSpawnZ = -34;
+      patternCount = 0;
+      for (let i = 0; i < 4; i++) spawnNextPattern();
+
+      updateHUD();
+    }
+
+    // Player Actions
+    function doSwitch(dir) {
+      if (state.mode !== 'playing') return;
+      const target = Math.max(0, Math.min(2, state.lane + dir));
+      if (target !== state.lane) {
+        state.prevLane = state.lane;
+        state.lane = target;
+        state.bankAngle = -dir * 0.42;
+        audio.playSwitch(dir);
+      }
+    }
+
+    function doJump() {
+      if (state.mode !== 'playing') return;
+      if (state.isGrounded) {
+        state.vy = JUMP_VEL;
+        state.isGrounded = false;
+        state.rollTimer = 0;
+        audio.playJump();
+        showCallout(state.onRoof ? 'SKY JUMP!' : 'AIR JUMP!', '#00f0ff');
+      } else {
+        // Buffer jump just before landing
+        state.queuedAction = 'jump';
+        state.queuedTimer = 0.16;
+      }
+    }
+
+    function doRoll() {
+      if (state.mode !== 'playing') return;
+      if (!state.isGrounded) {
+        // Classic Subway Surfers fast-drop!
+        state.vy = -34.0;
+      }
+      state.rollTimer = 0.62;
+      audio.playRoll();
+      showCallout('CYBER ROLL!', '#ff9d1a');
+    }
+
+    function doHoverboard() {
+      if (state.mode !== 'playing') return;
+      if (state.boardTimer > 0 || state.boardCharge < 100) return;
+      state.boardCharge = 0;
+      state.boardTimer = 10.0;
+      hoverboard.visible = true;
+      audio.playBoardActivate();
+      showCallout('NEON BOARD!', '#16ff88');
+    }
+
+    function triggerCrash(reason) {
+      if (state.invulnTimer > 0) return;
+
+      if (state.boardTimer > 0) {
+        // Hoverboard absorbs the crash!
+        state.boardTimer = 0;
+        hoverboard.visible = false;
+        state.invulnTimer = 1.4;
+        state.shakeTimer = 0.35;
+        audio.playCrash(true);
+        showCallout('SHIELD SAVED!', '#ff2da6');
+        // Clear nearby obstacles so player doesn't immediately re-collide
+        for (const o of obstacles) {
+          const oz = o.type === 'train' ? o.zCenter : o.z;
+          if (Math.abs(oz - state.z) < 22) {
+            worldGroup.remove(o.mesh);
+            o._removed = true;
+          }
+        }
+        obstacles = obstacles.filter(o => !o._removed);
+        return;
+      }
+
+      // Game Over
+      state.mode = 'gameover';
+      state.shakeTimer = 0.4;
+      audio.playCrash(false);
+      audio.stopBGM();
+
+      const finalScore = Math.floor(state.score);
+      if (finalScore > state.bestScore) {
+        state.bestScore = finalScore;
+        try { localStorage.setItem('neon_subway_best', String(state.bestScore)); } catch (e) {}
+      }
+
+      elOverScore.textContent = String(finalScore).padStart(6, '0');
+      elOverCoins.textContent = String(state.coins);
+      elOverBest.textContent = String(state.bestScore).padStart(6, '0');
+      elStartBest.textContent = String(state.bestScore).padStart(6, '0');
+      elOverReason.textContent = reason;
+      ovOver.classList.remove('hidden');
+    }
+
+    function updateHUD() {
+      elScore.textContent = String(Math.floor(state.score)).padStart(6, '0');
+      elCoin.textContent = String(state.coins).padStart(3, '0');
+      const kmh = Math.round(state.speed * 3.6);
+      elSpeed.textContent = `${kmh} KM/H`;
+      elSpeedFill.style.width = `${Math.min(100, Math.max(15, ((state.speed - 24) / 18) * 100))}%`;
+
+      if (state.boardTimer > 0) {
+        elBoardBtn.classList.add('active');
+        elBoardBtn.classList.remove('ready');
+        elBoardLabel.textContent = `SHIELD ${state.boardTimer.toFixed(1)}s`;
+        elBoardFill.style.width = `${(state.boardTimer / 10.0) * 100}%`;
+      } else {
+        elBoardBtn.classList.remove('active');
+        if (state.boardCharge >= 100) {
+          elBoardBtn.classList.add('ready');
+          elBoardLabel.textContent = 'NEON BOARD';
+        } else {
+          elBoardBtn.classList.remove('ready');
+          elBoardLabel.textContent = `CHARGE ${Math.floor(state.boardCharge)}%`;
+        }
+        elBoardFill.style.width = `${Math.min(100, state.boardCharge)}%`;
+      }
+    }
+
+    // =========================================================================
+    // 8. 2D SPEED LINES OVERLAY (Matches Demo's Kinetic Edge Streaks)
+    // =========================================================================
+    function drawSpeedLines(dt) {
+      const w = fxCanvas.width;
+      const h = fxCanvas.height;
+      fxCtx.clearRect(0, 0, w, h);
+      if (state.mode !== 'playing') return;
+
+      const intensity = Math.min(1, Math.max(0.25, (state.speed - 24) / 18 + (state.onRoof ? 0.25 : 0)));
+      const cx = w * 0.5;
+      const cy = h * 0.44;
+      const count = Math.floor(14 + intensity * 12);
+
+      fxCtx.lineWidth = 2;
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        if (Math.abs(Math.cos(ang)) < 0.45) continue;
+        const r1 = w * (0.36 + Math.random() * 0.12);
+        const r2 = w * 0.72;
+        const alpha = (0.14 + Math.random() * 0.18) * intensity;
+        fxCtx.strokeStyle = (i % 2 === 0) ? `rgba(0,240,255,${alpha.toFixed(3)})` : `rgba(255,45,166,${(alpha * 0.85).toFixed(3)})`;
+        fxCtx.beginPath();
+        fxCtx.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+        fxCtx.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2);
+        fxCtx.stroke();
+      }
+    }
+
+    // =========================================================================
+    // 9. MAIN 60FPS GAME LOOP
+    // =========================================================================
+    let lastTs = 0;
+    let rafId = null;
+
+    function stepSimulation(dt) {
+      // Smoothly accelerate speed over time
+      state.speed = Math.min(42.0, state.speed + dt * 0.28);
+      state.z -= state.speed * dt;
+      state.score += state.speed * dt * 32;
+
+      if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - dt);
+      if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+      if (state.rollTimer > 0) state.rollTimer = Math.max(0, state.rollTimer - dt);
+      if (state.boardTimer > 0) {
+        state.boardTimer = Math.max(0, state.boardTimer - dt);
+        if (state.boardTimer === 0) hoverboard.visible = false;
+      }
+      if (state.calloutTimer > 0) {
+        state.calloutTimer -= dt;
+        if (state.calloutTimer <= 0) elCallout.classList.remove('show');
+      }
+      if (coinPopTimer > 0) {
+        coinPopTimer -= dt;
+        if (coinPopTimer <= 0) elCoinPill.classList.remove('pop');
+      }
+      if (state.queuedTimer > 0) {
+        state.queuedTimer -= dt;
+        if (state.queuedTimer <= 0) state.queuedAction = null;
+      }
+
+      // Smooth lane X interpolation
+      const targetX = LANE_X[state.lane];
+      const dx = targetX - state.x;
+      state.x += dx * Math.min(1, dt * 19.0);
+      state.bankAngle += (0 - state.bankAngle) * Math.min(1, dt * 11.0);
+
+      // Recycle infinite corridor segments behind player
+      for (const seg of envSegments) {
+        if (seg.position.z - state.z > SEG_LEN) {
+          seg.position.z -= NUM_SEGS * SEG_LEN;
+        }
+      }
+
+      // Spawn new patterns ahead
+      while (nextSpawnZ > state.z - 190) {
+        spawnNextPattern();
+      }
+
+      // Move oncoming trains & determine current support floor height (ground / ramp / rooftop)
+      let supportY = 0;
+      const wasOnRoof = state.onRoof;
+
+      for (const o of obstacles) {
+        if (o.type === 'train') {
+          if (o.oncoming) {
+            o.zCenter += o.speed * dt;
+            o.mesh.position.z = o.zCenter;
+          }
+
+          const zFront = o.zCenter + o.length * 0.5;
+          const zBack  = o.zCenter - o.length * 0.5;
+          const sameLaneX = Math.abs(state.x - o.x) < 1.38;
+
+          // Oncoming train near-miss & Doppler SFX
+          if (o.oncoming && !o.passed && zFront > state.z - 12 && zFront < state.z + 6) {
+            o.passed = true;
+            audio.playTrainPass();
+            if (!sameLaneX && Math.abs(state.x - o.x) < 4.0) {
+              showCallout('CLOSE CALL!', '#ff2da6');
+              state.score += 250;
+            }
+          }
+
+          if (sameLaneX) {
+            // Check ramp climb
+            if (o.hasRamp && state.z <= zFront + RAMP_LEN && state.z >= zFront) {
+              const frac = 1.0 - (state.z - zFront) / RAMP_LEN;
+              const rampY = Math.max(0, Math.min(TRAIN_H, frac * TRAIN_H));
+              if (state.y >= rampY - 0.85) {
+                supportY = Math.max(supportY, rampY);
+              }
+            }
+            // Check train roof support
+            if (state.z <= zFront + 0.35 && state.z >= zBack - 0.35) {
+              if (state.y >= TRAIN_H - 0.75) {
+                supportY = Math.max(supportY, TRAIN_H);
+              }
+            }
+          }
+        }
+      }
+
+      // Vertical physics
+      state.vy += GRAVITY * dt;
+      state.y += state.vy * dt;
+
+      if (state.y <= supportY) {
+        state.y = supportY;
+        state.vy = 0;
+        state.isGrounded = true;
+        state.onRoof = (supportY >= TRAIN_H - 0.15);
+        if (state.onRoof && !wasOnRoof) {
+          showCallout('ROOFTOP RUN!', '#16ff88');
+        }
+        if (state.queuedAction === 'jump') {
+          state.queuedAction = null;
+          state.queuedTimer = 0;
+          doJump();
+        }
+      } else {
+        state.isGrounded = false;
+      }
+
+      // Collision checks against trains & barriers
+      for (const o of obstacles) {
+        if (o.type === 'train') {
+          const zFront = o.zCenter + o.length * 0.5;
+          const zBack  = o.zCenter - o.length * 0.5;
+          const inZ = (state.z < zFront - 0.25 && state.z > zBack + 0.25);
+          const inX = Math.abs(state.x - o.x) < 1.18;
+          const belowRoof = state.y < TRAIN_H - 0.65;
+
+          if (inZ && inX && belowRoof) {
+            // Check if player side-bumped while lane switching (forgiving Subway Surfers bounce!)
+            const nearFront = (zFront - state.z) < 2.2;
+            if (!nearFront && state.lane !== state.prevLane && Math.abs(state.x - o.x) > 0.65) {
+              state.lane = state.prevLane;
+              state.shakeTimer = 0.22;
+              audio.playSwitch(state.lane > o.lane ? 1 : -1);
+              showCallout('STUMBLE!', '#ff6a14');
+            } else {
+              triggerCrash(o.oncoming ? '迎面撞上高速特快列车！' : '撞上前方停靠列车！');
+              return;
+            }
+          }
+        } else if (o.type === 'low') {
+          if (Math.abs(state.z - o.z) < 0.72 && Math.abs(state.x - o.x) < 1.05) {
+            if (state.y >= o.yBase - 0.4 && state.y < o.yBase + 1.08) {
+              triggerCrash('绊倒在霓虹低栏上！');
+              return;
+            }
+          }
+        } else if (o.type === 'high') {
+          if (Math.abs(state.z - o.z) < 0.72 && Math.abs(state.x - o.x) < 1.08) {
+            const isRolling = state.rollTimer > 0;
+            const playerTop = state.y + (isRolling ? 0.85 : 1.85);
+            if (!isRolling && playerTop > o.yBase + 1.25 && state.y < o.yBase + 2.45) {
+              triggerCrash('撞上了高空限高横梁！');
+              return;
+            }
+          }
+        }
+      }
+
+      // Coin rotation & collection
+      for (const c of coins) {
+        if (c.collected) continue;
+        c.mesh.rotation.y += dt * 3.8;
+        const dz = Math.abs(c.z - state.z);
+        const dxC = Math.abs(c.x - state.x);
+        const dyC = Math.abs(c.y - (state.y + 0.95));
+        if (dz < 1.45 && dxC < 1.25 && dyC < 1.35) {
+          c.collected = true;
+          c.mesh.visible = false;
+          state.coins++;
+          state.score += 150;
+          if (state.boardTimer <= 0) {
+            state.boardCharge = Math.min(100, state.boardCharge + 4.0);
+          }
+          audio.playCoin();
+          spawnPickupSparks(c.x, c.y, c.z);
+          elCoinPill.classList.add('pop');
+          coinPopTimer = 0.12;
+        }
+      }
+
+      // Update pickup sparks
+      for (const s of sparks) {
+        s.life -= dt;
+        s.mesh.position.x += s.vx * dt;
+        s.mesh.position.y += s.vy * dt;
+        s.mesh.position.z += s.vz * dt;
+        s.vy -= 14 * dt;
+        const sc = Math.max(0.01, s.life / 0.34);
+        s.mesh.scale.setScalar(sc);
+        if (s.life <= 0) worldGroup.remove(s.mesh);
+      }
+      sparks = sparks.filter(s => s.life > 0);
+
+      // Cleanup passed obstacles & coins behind camera
+      const cullZ = state.z + 26;
+      obstacles = obstacles.filter(o => {
+        const zRef = o.type === 'train' ? (o.zCenter - o.length * 0.5) : o.z;
+        if (zRef > cullZ) {
+          worldGroup.remove(o.mesh);
+          return false;
+        }
+        return true;
+      });
+      coins = coins.filter(c => {
+        if (c.collected || c.z > cullZ) {
+          worldGroup.remove(c.mesh);
+          return false;
+        }
+        return true;
+      });
+
+      updateHUD();
+    }
+
+    function updateVisuals(dt) {
+      // Animate runner limbs & poses
+      runner.position.set(state.x, state.y, state.z);
+
+      if (state.mode === 'playing') {
+        state.runPhase += dt * (state.speed * 0.56);
+      } else if (state.mode === 'start') {
+        state.runPhase += dt * 7.5;
+      }
+
+      // Blink during brief invulnerability after shield break
+      runner.visible = !(state.invulnTimer > 0 && Math.floor(state.invulnTimer * 18) % 2 === 0);
+
+      if (state.rollTimer > 0) {
+        const u = 1.0 - state.rollTimer / 0.62;
+        runnerBody.scale.set(1.05, 0.56, 1.05);
+        runnerBody.rotation.set(-u * Math.PI * 2, 0, state.bankAngle);
+        runnerBody.position.y = 0.25;
+      } else {
+        runnerBody.scale.set(1, 1, 1);
+        runnerBody.position.y = state.boardTimer > 0 ? 0.22 : (state.isGrounded ? Math.abs(Math.sin(state.runPhase)) * 0.14 : 0);
+        const forwardLean = state.boardTimer > 0 ? -0.14 : -0.22;
+        runnerBody.rotation.set(forwardLean, state.boardTimer > 0 ? 0.28 : 0, state.bankAngle);
+
+        if (state.boardTimer > 0) {
+          // Hoverboard surfing stance
+          armL.rotation.x = -0.35;
+          armR.rotation.x = 0.35;
+          legL.rotation.x = 0.12;
+          legR.rotation.x = -0.12;
+          hoverboard.position.y = Math.sin(state.runPhase * 0.8) * 0.05;
+        } else if (!state.isGrounded) {
+          // Dynamic airborne jump pose
+          armL.rotation.x = -1.25;
+          armR.rotation.x = -1.25;
+          legL.rotation.x = 0.65;
+          legR.rotation.x = -0.45;
+        } else {
+          // Energetic sprint cycle
+          const sw = Math.sin(state.runPhase) * 0.92;
+          armL.rotation.x = -sw;
+          armR.rotation.x = sw;
+          legL.rotation.x = sw;
+          legR.rotation.x = -sw;
+        }
+      }
+
+      // Smooth 3rd-person Subway Surfers chase camera
+      const targetCamX = state.x * 0.62;
+      const targetCamY = state.y + 4.35;
+      const targetCamZ = state.z + 7.6;
+
+      if (state.mode === 'start') {
+        camera.position.set(Math.sin(performance.now() * 0.0007) * 1.4, 4.5, 7.8);
+        camera.lookAt(0, 1.8, -18);
+      } else {
+        camera.position.x += (targetCamX - camera.position.x) * Math.min(1, dt * 10);
+        camera.position.y += (targetCamY - camera.position.y) * Math.min(1, dt * 9);
+        camera.position.z = targetCamZ;
+
+        let shakeX = 0, shakeY = 0;
+        if (state.shakeTimer > 0) {
+          const mag = state.shakeTimer * 0.85;
+          shakeX = (Math.random() - 0.5) * mag;
+          shakeY = (Math.random() - 0.5) * mag;
+        }
+        camera.position.x += shakeX;
+        camera.position.y += shakeY;
+        camera.lookAt(state.x * 0.55, state.y + 1.65, state.z - 16);
+      }
+
+      runnerRimLight.position.set(state.x, state.y + 3.2, state.z + 2.5);
+      skyMesh.position.z = state.z - 190;
+    }
+
+    function animate(ts) {
+      rafId = requestAnimationFrame(animate);
+      const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
+      lastTs = ts;
+
+      if (state.mode === 'playing') {
+        stepSimulation(dt);
+      }
+      updateVisuals(dt);
+      renderer.render(scene, camera);
+      drawSpeedLines(dt);
+    }
+
+    // =========================================================================
+    // 10. CONTROLS, RESIZE & UI EVENT BINDING
+    // =========================================================================
+    function handleResize() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / Math.max(1, h);
+      camera.updateProjectionMatrix();
+      fxCanvas.width = w;
+      fxCanvas.height = h;
+    }
+
+    function startGame() {
+      audio.init();
+      resetGame();
+      state.mode = 'playing';
+      ovStart.classList.add('hidden');
+      ovPause.classList.add('hidden');
+      ovOver.classList.add('hidden');
+      audio.startBGM();
+    }
+
+    function togglePause() {
+      if (state.mode === 'playing') {
+        state.mode = 'paused';
+        audio.stopBGM();
+        ovPause.classList.remove('hidden');
+      } else if (state.mode === 'paused') {
+        state.mode = 'playing';
+        ovPause.classList.add('hidden');
+        audio.startBGM();
+      }
+    }
+
+    function toggleMute() {
+      audio.init();
+      audio.setMuted(!audio.muted);
+      document.getElementById('icon-sound-on').style.display = audio.muted ? 'none' : 'block';
+      document.getElementById('icon-sound-off').style.display = audio.muted ? 'block' : 'none';
+    }
+
+    // Buttons
+    document.getElementById('btn-start').addEventListener('click', startGame);
+    document.getElementById('btn-restart').addEventListener('click', startGame);
+    document.getElementById('btn-pause-restart').addEventListener('click', startGame);
+    document.getElementById('btn-resume').addEventListener('click', togglePause);
+    document.getElementById('btn-pause').addEventListener('click', togglePause);
+    document.getElementById('btn-mute').addEventListener('click', toggleMute);
+    document.getElementById('btn-board').addEventListener('click', doHoverboard);
+
+    // On-screen directional pad
+    const bindPad = (id, fn) => {
+      const el = document.getElementById(id);
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        fn();
+      });
+    };
+    bindPad('pad-left',  () => doSwitch(-1));
+    bindPad('pad-right', () => doSwitch(1));
+    bindPad('pad-up',    doJump);
+    bindPad('pad-down',  doRoll);
+
+    // Keyboard input
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+      if (e.repeat) return;
+
+      if (e.code === 'KeyM') { toggleMute(); return; }
+      if (e.code === 'KeyP' || e.code === 'Escape') {
+        if (state.mode === 'playing' || state.mode === 'paused') togglePause();
+        return;
+      }
+      if (state.mode === 'start' && (e.code === 'Enter' || e.code === 'Space')) {
+        startGame();
+        return;
+      }
+      if (state.mode === 'gameover' && (e.code === 'KeyR' || e.code === 'Enter' || e.code === 'Space')) {
+        startGame();
+        return;
+      }
+      if (state.mode !== 'playing') return;
+
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') doSwitch(-1);
+      else if (e.code === 'ArrowRight' || e.code === 'KeyD') doSwitch(1);
+      else if (e.code === 'ArrowUp' || e.code === 'KeyW') doJump();
+      else if (e.code === 'ArrowDown' || e.code === 'KeyS') doRoll();
+      else if (e.code === 'Space') doHoverboard();
+    });
+
+    // Touch / Mouse Swipe Gestures + Double-Tap for Neon Board
+    let touchStartX = 0, touchStartY = 0, touchActive = false, lastTapTime = 0;
+    const gameEl = document.getElementById('game-container');
+
+    gameEl.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button')) return;
+      if (state.mode !== 'playing') return;
+      touchStartX = e.clientX;
+      touchStartY = e.clientY;
+      touchActive = true;
+
+      const now = performance.now();
+      if (now - lastTapTime < 280) {
+        doHoverboard();
+        lastTapTime = 0;
+      } else {
+        lastTapTime = now;
+      }
+    });
+
+    gameEl.addEventListener('pointermove', (e) => {
+      if (!touchActive || state.mode !== 'playing') return;
+      const dx = e.clientX - touchStartX;
+      const dy = e.clientY - touchStartY;
+      const thresh = 26;
+      if (Math.abs(dx) > thresh || Math.abs(dy) > thresh) {
+        if (Math.abs(dx) > Math.abs(dy)) {
+          doSwitch(dx > 0 ? 1 : -1);
+        } else {
+          if (dy < 0) doJump();
+          else doRoll();
+        }
+        touchActive = false;
+      }
+    });
+
+    window.addEventListener('pointerup', () => { touchActive = false; });
+    window.addEventListener('resize', handleResize);
+
+    window.addEventListener('load', () => {
+      handleResize();
+      resetGame();
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(animate);
+    });
+  })();
+  </script>
+</body>
+</html>
