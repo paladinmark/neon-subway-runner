@@ -1058,8 +1058,8 @@
     const TRAIN_W = 2.55;
     const TRAIN_H = 3.30;
     const RAMP_LEN = 10.5;
-    const GRAVITY = -40.0;
-    const JUMP_VEL = 14.5;
+    const GRAVITY = -36.0;
+    const JUMP_VEL = 17.6;
 
     const webglCanvas = document.getElementById('webgl-canvas');
     const fxCanvas = document.getElementById('fx-canvas');
@@ -1548,6 +1548,7 @@
       elapsed: 0,
       mult: 1,
       isGrounded: true,
+      coyoteTimer: 0,
       onRoof: false,
       rollTimer: 0,
       bankAngle: 0,
@@ -1624,6 +1625,7 @@
       state.elapsed = 0;
       state.mult = 1;
       state.isGrounded = true;
+      state.coyoteTimer = 0;
       state.onRoof = false;
       state.rollTimer = 0;
       state.bankAngle = 0;
@@ -1664,16 +1666,17 @@
 
     function doJump() {
       if (state.mode !== 'playing') return;
-      if (state.isGrounded) {
+      if (state.isGrounded || state.coyoteTimer > 0) {
         state.vy = JUMP_VEL;
         state.isGrounded = false;
+        state.coyoteTimer = 0;
         state.rollTimer = 0;
         audio.playJump();
         showCallout(state.onRoof ? 'SKY JUMP!' : 'AIR JUMP!', '#00f0ff');
       } else {
-        // Buffer jump just before landing
+        // Generous jump pre-input buffer right before landing
         state.queuedAction = 'jump';
-        state.queuedTimer = 0.16;
+        state.queuedTimer = 0.22;
       }
     }
 
@@ -1888,17 +1891,17 @@
           }
 
           if (sameLaneX) {
-            // Check ramp climb
-            if (o.hasRamp && state.z <= zFront + RAMP_LEN && state.z >= zFront) {
+            // Check ramp climb (forgiving snap)
+            if (o.hasRamp && state.z <= zFront + RAMP_LEN + 0.6 && state.z >= zFront - 0.4) {
               const frac = 1.0 - (state.z - zFront) / RAMP_LEN;
               const rampY = Math.max(0, Math.min(TRAIN_H, frac * TRAIN_H));
-              if (state.y >= rampY - 0.85) {
+              if (state.y >= rampY - 1.15) {
                 supportY = Math.max(supportY, rampY);
               }
             }
-            // Check train roof support
-            if (state.z <= zFront + 0.35 && state.z >= zBack - 0.35) {
-              if (state.y >= TRAIN_H - 0.75) {
+            // Check train roof support (generous mantle window so jumping directly onto trains feels great!)
+            if (state.z <= zFront + 0.95 && state.z >= zBack - 0.55) {
+              if (state.y >= TRAIN_H - 1.25) {
                 supportY = Math.max(supportY, TRAIN_H);
               }
             }
@@ -1914,6 +1917,7 @@
         state.y = supportY;
         state.vy = 0;
         state.isGrounded = true;
+        state.coyoteTimer = 0.12;
         state.onRoof = (supportY >= TRAIN_H - 0.15);
         if (state.onRoof && !wasOnRoof) {
           showCallout('ROOFTOP RUN!', '#16ff88');
@@ -1925,6 +1929,7 @@
         }
       } else {
         state.isGrounded = false;
+        state.coyoteTimer = Math.max(0, state.coyoteTimer - dt);
       }
 
       // Collision checks against trains & barriers
@@ -1934,7 +1939,7 @@
           const zBack  = o.zCenter - o.length * 0.5;
           const inZ = (state.z < zFront - 0.25 && state.z > zBack + 0.25);
           const inX = Math.abs(state.x - o.x) < 1.18;
-          const belowRoof = state.y < TRAIN_H - 0.65;
+          const belowRoof = state.y < TRAIN_H - 1.25;
 
           if (inZ && inX && belowRoof) {
             // Check if player side-bumped while lane switching (forgiving Subway Surfers bounce!)
