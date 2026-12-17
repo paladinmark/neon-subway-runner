@@ -578,7 +578,7 @@
             </svg>
           </button>
           <div class="speed-pill">
-            <div class="speed-val" id="speed-text">63 KM/H</div>
+            <div class="speed-val" id="speed-text">49 KM/H</div>
             <div class="speed-bar-bg">
               <div class="speed-bar-fill" id="speed-fill"></div>
             </div>
@@ -1058,8 +1058,8 @@
     const TRAIN_W = 2.55;
     const TRAIN_H = 3.30;
     const RAMP_LEN = 10.5;
-    const GRAVITY = -46.0;
-    const JUMP_VEL = 15.8;
+    const GRAVITY = -40.0;
+    const JUMP_VEL = 14.5;
 
     const webglCanvas = document.getElementById('webgl-canvas');
     const fxCanvas = document.getElementById('fx-canvas');
@@ -1286,6 +1286,7 @@
     hoverboard.visible = false;
     runner.add(hoverboard);
 
+    runner.scale.setScalar(0.5);
     scene.add(runner);
 
     // =========================================================================
@@ -1296,7 +1297,7 @@
 
     const coinGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.08, 16);
     coinGeo.rotateX(Math.PI / 2);
-    const sparkGeo = new THREE.OctahedronGeometry(0.11, 0);
+    const sparkGeo = new THREE.OctahedronGeometry(0.075, 0);
 
     let obstacles = []; // { type, mesh, lane, x, zFront, zBack, length, height, hasRamp, oncoming, speed, passed, bodyIdx }
     let coins = [];     // { mesh, x, y, z, collected }
@@ -1395,15 +1396,15 @@
       const root = new THREE.Group();
       root.add(makeBox(0.20, 2.75, 0.24, MAT.steel, -1.22, 1.375, 0));
       root.add(makeBox(0.20, 2.75, 0.24, MAT.steel,  1.22, 1.375, 0));
-      root.add(makeBox(2.68, 0.95, 0.26, MAT.darkBody, 0, 1.85, 0));
-      root.add(makeBox(2.70, 0.16, 0.28, MAT.neonOrange, 0, 1.42, 0.03));
-      root.add(makeBox(2.70, 0.16, 0.28, MAT.neonCyan, 0, 2.25, 0.03));
+      root.add(makeBox(2.68, 0.92, 0.26, MAT.darkBody, 0, 1.38, 0));
+      root.add(makeBox(2.70, 0.15, 0.28, MAT.neonOrange, 0, 0.94, 0.03));
+      root.add(makeBox(2.70, 0.15, 0.28, MAT.neonCyan, 0, 1.80, 0.03));
       root.position.set(LANE_X[lane], yBase, z);
       worldGroup.add(root);
       obstacles.push({ type: 'high', mesh: root, lane, x: LANE_X[lane], z, yBase, passed: false });
     }
 
-    function spawnCoinLine(lane, zStart, count, spacing = 3.2, yBase = 0.78, arcHeight = 0) {
+    function spawnCoinLine(lane, zStart, count, spacing = 3.2, yBase = 0.56, arcHeight = 0) {
       const x = LANE_X[lane];
       for (let i = 0; i < count; i++) {
         const u = count > 1 ? i / (count - 1) : 0.5;
@@ -1444,7 +1445,7 @@
 
       if (patternCount === 0) {
         // Forgiving Warm-up Runway: All 3 lanes open early, gentle coin trail + single low barrier ahead
-        spawnCoinLine(1, z + 10, 5, 3.2, 0.78, 0);
+        spawnCoinLine(1, z + 10, 5, 3.2, 0.56, 0);
         spawnLowBarrier(1, z - 20, 0);
         spawnCoinLine(1, z - 14, 5, 3.0, 0.82, 2.0);
         chunkLen = 46;
@@ -1452,23 +1453,23 @@
         // Gentle Introduction: One parked train on left, roll barrier on center, right lane completely open
         spawnTrain(0, z - 12, 22, { bodyIdx: 2, neonMat: MAT.neonPurple });
         spawnHighBarrier(1, z - 18, 0);
-        spawnCoinLine(1, z - 12, 5, 3.0, 0.62, 0);
-        spawnCoinLine(2, z - 8, 5, 3.2, 0.78, 0);
+        spawnCoinLine(1, z - 12, 5, 3.0, 0.44, 0);
+        spawnCoinLine(2, z - 8, 5, 3.2, 0.56, 0);
         chunkLen = 50;
       } else if (patternCount === 2) {
         // Ramp Climb -> Rooftop Run -> Roof-to-Roof Leap!
         spawnTrain(2, z - 12, 30, { hasRamp: true, bodyIdx: 0, neonMat: MAT.neonCyan });
-        spawnCoinLine(2, z - 15, 7, 3.6, TRAIN_H + 0.78, 0);
+        spawnCoinLine(2, z - 15, 7, 3.6, TRAIN_H + 0.56, 0);
         spawnTrain(1, z - 44, 34, { bodyIdx: 1, neonMat: MAT.neonPink });
-        spawnCoinLine(1, z - 48, 7, 3.8, TRAIN_H + 0.78, 0);
+        spawnCoinLine(1, z - 48, 7, 3.8, TRAIN_H + 0.56, 0);
         spawnTrain(0, z - 68, 28, { bodyIdx: 2, neonMat: MAT.neonGreen });
-        spawnCoinLine(0, z - 72, 6, 3.5, TRAIN_H + 0.78, 0);
+        spawnCoinLine(0, z - 72, 6, 3.5, TRAIN_H + 0.56, 0);
         chunkLen = 104;
       } else if (patternCount === 3) {
         // First Oncoming Express Slalom (Center lane clear with jump barrier!)
-        spawnTrain(0, z - 28, 24, { oncoming: true, bodyIdx: 0, neonMat: MAT.neonCyan, speed: 18 });
-        spawnTrain(2, z - 34, 24, { oncoming: true, bodyIdx: 2, neonMat: MAT.neonYellow, speed: 18 });
-        spawnCoinLine(1, z - 4, 5, 3.0, 0.78, 0);
+        spawnTrain(0, z - 28, 24, { oncoming: true, bodyIdx: 0, neonMat: MAT.neonCyan, speed: 14 });
+        spawnTrain(2, z - 34, 24, { oncoming: true, bodyIdx: 2, neonMat: MAT.neonYellow, speed: 14 });
+        spawnCoinLine(1, z - 4, 5, 3.0, 0.56, 0);
         spawnLowBarrier(1, z - 28, 0);
         spawnCoinLine(1, z - 22, 5, 3.0, 0.82, 2.0);
         chunkLen = 56;
@@ -1483,16 +1484,16 @@
           const l1 = Math.floor(Math.random() * 3);
           const l2 = (l1 === 1) ? (Math.random() < 0.5 ? 0 : 2) : 1;
           spawnTrain(l1, z - 12, 26, { hasRamp: true, bodyIdx: 0 });
-          spawnCoinLine(l1, z - 15, 6, 3.6, TRAIN_H + 0.78, 0);
+          spawnCoinLine(l1, z - 15, 6, 3.6, TRAIN_H + 0.56, 0);
           spawnTrain(l2, z - 40, 30, { bodyIdx: 1 });
-          spawnCoinLine(l2, z - 44, 6, 3.8, TRAIN_H + 0.78, 0);
+          spawnCoinLine(l2, z - 44, 6, 3.8, TRAIN_H + 0.56, 0);
           if (Math.random() < 0.55) spawnLowBarrier(l2, z - 56, TRAIN_H);
           chunkLen = 78;
         } else if (pick === 1) {
           // Double oncoming slalom
-          spawnTrain(otherLanes[0], z - 26, 22, { oncoming: true, speed: 21 + Math.random() * 6 });
-          spawnTrain(otherLanes[1], z - 32, 22, { oncoming: true, speed: 21 + Math.random() * 6 });
-          spawnCoinLine(openLane, z - 6, 6, 3.2, 0.78, 0);
+          spawnTrain(otherLanes[0], z - 26, 22, { oncoming: true, speed: 16 + Math.random() * 4 });
+          spawnTrain(otherLanes[1], z - 32, 22, { oncoming: true, speed: 16 + Math.random() * 4 });
+          spawnCoinLine(openLane, z - 6, 6, 3.2, 0.56, 0);
           if (Math.random() < 0.5) {
             spawnLowBarrier(openLane, z - 30, 0);
           } else {
@@ -1506,13 +1507,13 @@
           spawnLowBarrier(2, z - 10, 0);
           spawnCoinLine(openLane, z - 4, 5, 3.0, 0.80, openLane === 1 ? 0 : 2.0);
           spawnTrain(otherLanes[0], z - 26, 22, { hasRamp: true });
-          spawnCoinLine(otherLanes[0], z - 30, 5, 3.5, TRAIN_H + 0.78, 0);
+          spawnCoinLine(otherLanes[0], z - 30, 5, 3.5, TRAIN_H + 0.56, 0);
           chunkLen = 56;
         } else if (pick === 3) {
           // Staggered oncoming express trains + ground coins
-          spawnTrain(otherLanes[0], z - 22, 24, { oncoming: true, speed: 24 });
+          spawnTrain(otherLanes[0], z - 22, 24, { oncoming: true, speed: 18 });
           spawnTrain(otherLanes[1], z - 4, 24, { bodyIdx: 2 });
-          spawnCoinLine(openLane, z - 4, 6, 3.2, 0.78, 0);
+          spawnCoinLine(openLane, z - 4, 6, 3.2, 0.56, 0);
           spawnHighBarrier(openLane, z - 28, 0);
           chunkLen = 50;
         } else {
@@ -1543,7 +1544,7 @@
       x: 0,
       y: 0,
       vy: 0,
-      speed: 17.5,   // m/s (63 KM/H warm-up -> accelerates smoothly up to 46 m/s / 166 KM/H!)
+      speed: 13.5,   // m/s (49 KM/H warm-up for 0.5x runner -> accelerates up to 35 m/s / 126 KM/H!)
       elapsed: 0,
       mult: 1,
       isGrounded: true,
@@ -1619,7 +1620,7 @@
       state.x = 0;
       state.y = 0;
       state.vy = 0;
-      state.speed = 17.5;
+      state.speed = 13.5;
       state.elapsed = 0;
       state.mult = 1;
       state.isGrounded = true;
@@ -1656,7 +1657,7 @@
       if (target !== state.lane) {
         state.prevLane = state.lane;
         state.lane = target;
-        state.bankAngle = -dir * 0.42;
+        state.bankAngle = -dir * 0.50;
         audio.playSwitch(dir);
       }
     }
@@ -1680,9 +1681,9 @@
       if (state.mode !== 'playing') return;
       if (!state.isGrounded) {
         // Classic Subway Surfers fast-drop!
-        state.vy = -34.0;
+        state.vy = -30.0;
       }
-      state.rollTimer = 0.62;
+      state.rollTimer = 0.54;
       audio.playRoll();
       showCallout('CYBER ROLL!', '#ff9d1a');
     }
@@ -1746,7 +1747,7 @@
       elCoin.textContent = String(state.coins).padStart(3, '0');
       const kmh = Math.round(state.speed * 3.6);
       elSpeed.textContent = `${kmh} KM/H`;
-      elSpeedFill.style.width = `${Math.min(100, Math.max(8, ((state.speed - 17.0) / 29.0) * 100))}%`;
+      elSpeedFill.style.width = `${Math.min(100, Math.max(8, ((state.speed - 13.0) / 22.0) * 100))}%`;
 
       if (state.boardTimer > 0) {
         elBoardBtn.classList.add('active');
@@ -1775,7 +1776,7 @@
       fxCtx.clearRect(0, 0, w, h);
       if (state.mode !== 'playing') return;
 
-      const intensity = Math.min(1, Math.max(0.12, (state.speed - 17) / 26 + (state.onRoof ? 0.22 : 0)));
+      const intensity = Math.min(1, Math.max(0.12, (state.speed - 13) / 22 + (state.onRoof ? 0.22 : 0)));
       const cx = w * 0.5;
       const cy = h * 0.44;
       const count = Math.floor(14 + intensity * 12);
@@ -1802,10 +1803,10 @@
     let rafId = null;
 
     function stepSimulation(dt) {
-      // Progressive warm-up -> high-speed adrenaline curve (63 -> 166 KM/H)
+      // Progressive warm-up -> high-speed curve tuned for 0.5x nimble runner (49 -> 126 KM/H)
       state.elapsed += dt;
-      const accelRate = state.speed < 28.0 ? 0.62 : (state.speed < 37.0 ? 0.44 : 0.24);
-      state.speed = Math.min(46.0, state.speed + dt * accelRate);
+      const accelRate = state.speed < 21.0 ? 0.48 : (state.speed < 29.0 ? 0.34 : 0.18);
+      state.speed = Math.min(35.0, state.speed + dt * accelRate);
 
       // Progressive multiplier tiers: x1 -> x2 -> x5 -> x10 -> x20 -> x30
       const tiers = [
@@ -1846,7 +1847,7 @@
       // Smooth lane X interpolation
       const targetX = LANE_X[state.lane];
       const dx = targetX - state.x;
-      state.x += dx * Math.min(1, dt * 19.0);
+      state.x += dx * Math.min(1, dt * 21.0);
       state.bankAngle += (0 - state.bankAngle) * Math.min(1, dt * 11.0);
 
       // Recycle infinite corridor segments behind player
@@ -1958,8 +1959,8 @@
         } else if (o.type === 'high') {
           if (Math.abs(state.z - o.z) < 0.72 && Math.abs(state.x - o.x) < 1.08) {
             const isRolling = state.rollTimer > 0;
-            const playerTop = state.y + (isRolling ? 0.85 : 1.85);
-            if (!isRolling && playerTop > o.yBase + 1.25 && state.y < o.yBase + 2.45) {
+            const playerTop = state.y + (isRolling ? 0.48 : 0.98);
+            if (!isRolling && playerTop > o.yBase + 0.82 && state.y < o.yBase + 1.95) {
               triggerCrash('撞上了高空限高横梁！');
               return;
             }
@@ -1973,7 +1974,7 @@
         c.mesh.rotation.y += dt * 3.8;
         const dz = Math.abs(c.z - state.z);
         const dxC = Math.abs(c.x - state.x);
-        const dyC = Math.abs(c.y - (state.y + 0.95));
+        const dyC = Math.abs(c.y - (state.y + 0.52));
         if (dz < 1.45 && dxC < 1.25 && dyC < 1.35) {
           c.collected = true;
           c.mesh.visible = false;
@@ -2028,41 +2029,41 @@
       runner.position.set(state.x, state.y, state.z);
 
       if (state.mode === 'playing') {
-        state.runPhase += dt * (state.speed * 0.56);
+        state.runPhase += dt * (state.speed * 0.95);
       } else if (state.mode === 'start') {
-        state.runPhase += dt * 7.5;
+        state.runPhase += dt * 11.0;
       }
 
       // Blink during brief invulnerability after shield break
       runner.visible = !(state.invulnTimer > 0 && Math.floor(state.invulnTimer * 18) % 2 === 0);
 
       if (state.rollTimer > 0) {
-        const u = 1.0 - state.rollTimer / 0.62;
-        runnerBody.scale.set(1.05, 0.56, 1.05);
+        const u = 1.0 - state.rollTimer / 0.54;
+        runnerBody.scale.set(1.08, 0.56, 1.08);
         runnerBody.rotation.set(-u * Math.PI * 2, 0, state.bankAngle);
-        runnerBody.position.y = 0.25;
+        runnerBody.position.y = 0.28;
       } else {
         runnerBody.scale.set(1, 1, 1);
-        runnerBody.position.y = state.boardTimer > 0 ? 0.22 : (state.isGrounded ? Math.abs(Math.sin(state.runPhase)) * 0.14 : 0);
-        const forwardLean = state.boardTimer > 0 ? -0.14 : -0.22;
+        runnerBody.position.y = state.boardTimer > 0 ? 0.24 : (state.isGrounded ? Math.abs(Math.sin(state.runPhase)) * 0.18 : 0);
+        const forwardLean = state.boardTimer > 0 ? -0.16 : -0.26;
         runnerBody.rotation.set(forwardLean, state.boardTimer > 0 ? 0.28 : 0, state.bankAngle);
 
         if (state.boardTimer > 0) {
           // Hoverboard surfing stance
-          armL.rotation.x = -0.35;
-          armR.rotation.x = 0.35;
-          legL.rotation.x = 0.12;
-          legR.rotation.x = -0.12;
-          hoverboard.position.y = Math.sin(state.runPhase * 0.8) * 0.05;
+          armL.rotation.x = -0.42;
+          armR.rotation.x = 0.42;
+          legL.rotation.x = 0.16;
+          legR.rotation.x = -0.16;
+          hoverboard.position.y = Math.sin(state.runPhase * 0.7) * 0.06;
         } else if (!state.isGrounded) {
-          // Dynamic airborne jump pose
-          armL.rotation.x = -1.25;
-          armR.rotation.x = -1.25;
-          legL.rotation.x = 0.65;
-          legR.rotation.x = -0.45;
+          // Lively tucked airborne jump pose for 0.5x runner
+          armL.rotation.x = -1.45;
+          armR.rotation.x = -1.45;
+          legL.rotation.x = 0.85;
+          legR.rotation.x = -0.58;
         } else {
-          // Energetic sprint cycle
-          const sw = Math.sin(state.runPhase) * 0.92;
+          // Nimble high-cadence sprint cycle
+          const sw = Math.sin(state.runPhase) * 1.08;
           armL.rotation.x = -sw;
           armR.rotation.x = sw;
           legL.rotation.x = sw;
@@ -2070,31 +2071,31 @@
         }
       }
 
-      // Smooth 3rd-person Subway Surfers chase camera
-      const targetCamX = state.x * 0.62;
-      const targetCamY = state.y + 4.35;
-      const targetCamZ = state.z + 7.6;
+      // Closer, lower chase camera framed for 0.5x runner
+      const targetCamX = state.x * 0.65;
+      const targetCamY = state.y + 3.25;
+      const targetCamZ = state.z + 5.8;
 
       if (state.mode === 'start') {
-        camera.position.set(Math.sin(performance.now() * 0.0007) * 1.4, 4.5, 7.8);
-        camera.lookAt(0, 1.8, -18);
+        camera.position.set(Math.sin(performance.now() * 0.0007) * 1.2, 3.4, 6.0);
+        camera.lookAt(0, 1.2, -16);
       } else {
-        camera.position.x += (targetCamX - camera.position.x) * Math.min(1, dt * 10);
-        camera.position.y += (targetCamY - camera.position.y) * Math.min(1, dt * 9);
+        camera.position.x += (targetCamX - camera.position.x) * Math.min(1, dt * 11);
+        camera.position.y += (targetCamY - camera.position.y) * Math.min(1, dt * 10);
         camera.position.z = targetCamZ;
 
         let shakeX = 0, shakeY = 0;
         if (state.shakeTimer > 0) {
-          const mag = state.shakeTimer * 0.85;
+          const mag = state.shakeTimer * 0.65;
           shakeX = (Math.random() - 0.5) * mag;
           shakeY = (Math.random() - 0.5) * mag;
         }
         camera.position.x += shakeX;
         camera.position.y += shakeY;
-        camera.lookAt(state.x * 0.55, state.y + 1.65, state.z - 16);
+        camera.lookAt(state.x * 0.58, state.y + 1.15, state.z - 15);
       }
 
-      runnerRimLight.position.set(state.x, state.y + 3.2, state.z + 2.5);
+      runnerRimLight.position.set(state.x, state.y + 2.2, state.z + 2.0);
       skyMesh.position.z = state.z - 190;
     }
 
